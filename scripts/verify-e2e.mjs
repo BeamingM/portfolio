@@ -259,7 +259,7 @@ test("Dedicated /about Route: Standalone editorial page with bio, gear, contacts
   assert(aboutClientCode.includes("จักริน ลิ้มป์อุดม"), "About must display Thai name จักริน ลิ้มป์อุดม");
   assert(aboutClientCode.includes("Photographer based in Bangkok"), "About must display tagline");
   assert(aboutClientCode.includes("Sony α7 III"), "About must maintain Sony α7 III camera invariant");
-  assert(aboutClientCode.includes("contact.chakarin@gmail.com"), "About must have direct inquiries contact");
+  assert(aboutClientCode.includes("hello@chakarin.pics"), "About must have direct inquiries contact");
   assert(aboutClientCode.includes("<SiteFooter"), "About must render SiteFooter");
   assert(aboutClientCode.includes("/profile.jpg"), "About must display portrait profile image");
 });

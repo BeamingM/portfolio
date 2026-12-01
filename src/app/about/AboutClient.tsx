@@ -34,7 +34,7 @@ export default function AboutClient() {
   const [revealedEmail, setRevealedEmail] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Direct inquiries channel: contact.chakarin@gmail.com (runtime obfuscated to prevent bot harvesting)
+  // Direct inquiries channel: hello@chakarin.pics (runtime obfuscated to prevent bot harvesting)
   const handleRevealAndCopyEmail = () => {
     const email = getContactEmail();
     setRevealedEmail(email);

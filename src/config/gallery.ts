@@ -1250,7 +1250,7 @@ export const galleryItems: PhotoItem[] = [
  * Dynamic contact reconstruction to prevent scraping plain text emails from static bundles, HTML, or RSC payloads.
  */
 export function getContactEmail(): string {
-  const token = "Y29udGFjdC5jaGFrYXJpbkBnbWFpbC5jb20=";
+  const token = "aGVsbG9AY2hha2FyaW4ucGljcw==";
   if (typeof atob === "function") {
     return atob(token);
   }
@@ -1258,7 +1258,7 @@ export function getContactEmail(): string {
     return Buffer.from(token, "base64").toString("utf-8");
   }
   return String.fromCharCode(
-    99, 111, 110, 116, 97, 99, 116, 46, 99, 104, 97, 107, 97, 114, 105, 110, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109
+    104, 101, 108, 108, 111, 64, 99, 104, 97, 107, 97, 114, 105, 110, 46, 112, 105, 99, 115
   );
 }
 

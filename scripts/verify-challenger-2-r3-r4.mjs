@@ -3,6 +3,7 @@ import path from "path";
 import assert from "assert";
 
 const root = process.cwd();
+const RAW_EMAILS = ["hello@chakarin.pics", "contact.chakarin@gmail.com"];
 
 console.log("==================================================================");
 console.log("CHALLENGER 2 EMPIRICAL TEST SUITE: R3 PRIVACY & R4 VERIFICATION");
@@ -53,12 +54,12 @@ check("Build output directory .next exists and has static chunks", () => {
   assert(chunks.length > 0, "There must be static chunks generated");
 });
 
-check("Scan .next/static/chunks/ for occurrences of plain text 'contact.chakarin@gmail.com'", () => {
+check("Scan .next/static/chunks/ for occurrences of plain text contact emails (hello@chakarin.pics / legacy gmail)", () => {
   const chunks = walkDir(path.join(root, ".next/static/chunks"));
   const leakedChunks = [];
   for (const chunk of chunks) {
     const content = fs.readFileSync(chunk, "utf-8");
-    if (content.includes("contact.chakarin@gmail.com")) {
+    if (RAW_EMAILS.some((e) => content.includes(e))) {
       leakedChunks.push(path.relative(root, chunk));
     }
   }
@@ -76,7 +77,7 @@ check("Scan static HTML export (.next/server/app/**/*.html) for raw email", () =
   const leakedHtml = [];
   for (const f of htmlFiles) {
     const content = fs.readFileSync(f, "utf-8");
-    if (content.includes("contact.chakarin@gmail.com")) {
+    if (RAW_EMAILS.some((e) => content.includes(e))) {
       leakedHtml.push(path.relative(root, f));
     }
   }
@@ -93,7 +94,7 @@ check("Scan React Server Component (RSC) payloads (.next/server/app/**/*.rsc) fo
   const leakedRsc = [];
   for (const f of rscFiles) {
     const content = fs.readFileSync(f, "utf-8");
-    if (content.includes("contact.chakarin@gmail.com")) {
+    if (RAW_EMAILS.some((e) => content.includes(e))) {
       leakedRsc.push(path.relative(root, f));
     }
   }
