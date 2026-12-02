@@ -119,10 +119,6 @@ export default function AboutClient() {
                   onDragStart={(e) => e.preventDefault()}
                 />
               </div>
-              <div className="mt-2.5 flex items-center justify-between font-mono text-xs tabular-nums text-[#595854]">
-                <span>Portrait</span>
-                <span>Bangkok · 2026</span>
-              </div>
             </div>
 
             {/* Artist Name & Lead */}
