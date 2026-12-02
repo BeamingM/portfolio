@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
         destination: "/resume.pdf",
         permanent: false,
       },
+      {
+        source: "/bsky",
+        destination: "https://bsky.app/profile/chakarin.pics",
+        permanent: false,
+      },
     ];
   },
   async headers() {
