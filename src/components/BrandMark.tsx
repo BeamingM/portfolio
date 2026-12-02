@@ -1,73 +1,85 @@
+"use client";
+
 import { useLanguage } from "@/context/LanguageContext";
 
 interface BrandMarkProps {
   showSubtitle?: boolean;
   className?: string;
   isCenter?: boolean;
-  centerFactor?: number; // 1 = fully centered (hero), 0 = fully left-aligned (top nav)
+  centerFactor?: number;
   collapseSecondary?: boolean;
+  alwaysCollapseSecondary?: boolean;
 }
 
 export default function BrandMark({
-  showSubtitle = true,
+  showSubtitle = false,
   className = "",
   isCenter = false,
   centerFactor,
   collapseSecondary = false,
+  alwaysCollapseSecondary = false,
 }: BrandMarkProps) {
   const { t } = useLanguage();
 
-  // Effective centering factor: 1 for centered (hero), 0 for left-aligned (navbar)
   const factor =
     centerFactor !== undefined
       ? Math.min(Math.max(centerFactor, 0), 1)
       : isCenter
-      ? 1
-      : 0;
+        ? 1
+        : 0;
 
-  // Tagline opacity: fully visible in hero, smoothly fades out and collapses as user scrolls
   const subtitleOpacity = Math.max(0, (factor - 0.4) / 0.6);
 
   return (
     <div
-      className={`flex flex-col select-none transition-all duration-200 ${
+      className={`flex flex-col ${
         factor > 0.6 ? "items-center text-center" : "items-start text-left"
       } w-fit ${className}`}
     >
-      {/* Primary Dominant Name: CHAKARIN L. / BeamingMotion with Optically Balanced Symmetrical Kerning */}
-      <div className="inline-flex items-center gap-2.5 sm:gap-3 whitespace-nowrap">
-        <span className="font-sans text-[16px] sm:text-[18px] md:text-[21px] font-black tracking-tight text-[#121212] dark:text-[#F5F5F3] leading-none uppercase transition-colors duration-200 shrink-0">
+      {/* Architectural Wordmark: CHAKARIN L. paired with italic Instrument Serif BeamingMotion */}
+      <div className="inline-flex items-baseline gap-2 whitespace-nowrap">
+        <span
+          translate="no"
+          className="font-sans text-[15px] sm:text-[16px] md:text-[17px] font-bold tracking-[-0.025em] text-[#111110] leading-none shrink-0"
+        >
           CHAKARIN L.
         </span>
 
-        {/* Secondary Script: Collapses on mobile and tablet when scrolled into top nav */}
-        <div
-          className={`inline-flex items-center gap-2.5 sm:gap-3 overflow-hidden transition-all duration-300 ease-out ${
-            collapseSecondary
-              ? "max-w-0 opacity-0 lg:max-w-[280px] lg:opacity-100"
-              : "max-w-[280px] opacity-100"
-          }`}
-        >
-          <span className="text-[#BFBFB6] dark:text-[#454543] text-[13px] sm:text-sm font-light select-none leading-none -translate-y-[0.5px] px-0.5">
-            /
-          </span>
-          <span className="font-serif italic text-[17px] sm:text-[19px] md:text-[22px] text-[#737373] dark:text-[#9E9E9C] hover:text-[#121212] dark:hover:text-[#F5F5F3] transition-colors duration-200 leading-none shrink-0">
-            BeamingMotion
-          </span>
-        </div>
+        {!alwaysCollapseSecondary && (
+          <div
+            className={`inline-flex items-baseline gap-2 overflow-hidden transition-[max-width,opacity] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              collapseSecondary
+                ? "max-w-0 opacity-0 lg:max-w-[220px] lg:opacity-100"
+                : "max-w-[220px] opacity-100"
+            }`}
+          >
+            <span
+              className="text-[#111110]/25 text-[13px] font-normal leading-none"
+              aria-hidden="true"
+            >
+              /
+            </span>
+            <span
+              translate="no"
+              className="font-serif italic font-normal text-[17px] sm:text-[18px] md:text-[19px] text-[#595854] hover:text-[#111110] transition-colors duration-[150ms] leading-none shrink-0"
+            >
+              BeamingMotion
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Subtitle / Tagline: Perfectly centered in hero, cleanly vanishes when docked in sticky navbar */}
       {showSubtitle && (
         <div
           style={{
             opacity: subtitleOpacity,
-            maxHeight: subtitleOpacity > 0 ? "24px" : "0px",
-            marginTop: subtitleOpacity > 0 ? "6px" : "0px",
+            maxHeight: subtitleOpacity > 0 ? "22px" : "0px",
+            maxWidth: subtitleOpacity > 0 ? "380px" : "0px",
+            marginTop: subtitleOpacity > 0 ? "4px" : "0px",
             overflow: "hidden",
             pointerEvents: subtitleOpacity > 0 ? "auto" : "none",
           }}
-          className="flex items-center justify-center gap-1.5 font-mono text-[11px] sm:text-xs tracking-[0.16em] text-[#737373] dark:text-[#9E9E9C] uppercase transition-all duration-200 whitespace-nowrap"
+          className="flex items-center justify-center font-sans text-xs tracking-[0.06em] text-[#595854] transition-[max-height,max-width,margin-top,opacity] duration-[200ms] whitespace-nowrap"
         >
           <span>{t("tagline")}</span>
         </div>

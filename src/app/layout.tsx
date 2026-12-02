@@ -1,13 +1,32 @@
 import type { Metadata } from "next";
-import { Anuphan, Inter, JetBrains_Mono, Newsreader } from "next/font/google";
+import {
+  Anuphan,
+  Instrument_Serif,
+  JetBrains_Mono,
+  Schibsted_Grotesk,
+} from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { ThemeProvider } from "@/context/ThemeContext";
-import SmoothScroll from "@/components/SmoothScroll";
 import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
-const inter = Inter({
-  variable: "--font-inter",
+const anuphan = Anuphan({
+  variable: "--font-anuphan",
+  subsets: ["thai", "latin"],
+  display: "swap",
+});
+
+const schibstedGrotesk = Schibsted_Grotesk({
+  variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-serif",
+  weight: ["400"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
   display: "swap",
 });
@@ -18,30 +37,16 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const anuphan = Anuphan({
-  variable: "--font-anuphan",
-  subsets: ["thai", "latin"],
-  display: "swap",
-});
-
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
-  subsets: ["latin"],
-  style: ["italic", "normal"],
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   metadataBase: new URL("https://chakarin.pics"),
   title: "CHAKARIN L. — Photographer based in Bangkok",
   description:
-    "Photography by Chakarin L. (BeamingMotion), photographer based in Bangkok, Thailand. Thammasat University. Sony α7 III documentary, stage, and coastal photography.",
+    "Photography by Chakarin L. (BeamingMotion), photographer based in Bangkok, Thailand. Thammasat University. Documentary, railway, and stage photography.",
   keywords: [
     "Chakarin Limudom",
     "Chakarin L.",
     "BeamingMotion",
     "Photographer based in Bangkok",
-    "Sony α7 III",
     "TU Photo",
     "Thammasat University",
     "chakarin.pics",
@@ -50,10 +55,11 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "th_TH",
+    alternateLocale: ["en_US"],
     url: "https://chakarin.pics",
     title: "CHAKARIN L. — Photographer based in Bangkok",
     description:
-      "Documentary, stage, and coastal photography portfolio of Chakarin Limudom (Sony α7 III).",
+      "Documentary, railway, and stage photography portfolio of Chakarin Limudom.",
     siteName: "CHAKARIN L. Portfolio",
     images: [
       {
@@ -88,18 +94,11 @@ export const metadata: Metadata = {
     creator: "@beamingmotion",
     title: "CHAKARIN L. — Photographer based in Bangkok",
     description:
-      "Documentary, stage, and coastal photography portfolio of Chakarin Limudom (Sony α7 III).",
+      "Documentary, railway, and stage photography portfolio of Chakarin Limudom.",
     images: ["https://chakarin.pics/og-image.png"],
   },
   alternates: {
     canonical: "https://chakarin.pics",
-  },
-  icons: {
-    icon: [
-      { url: "/icon.png", type: "image/png" },
-      { url: "/favicon.ico", sizes: "any" },
-    ],
-    apple: "/apple-icon.png",
   },
   robots: {
     index: true,
@@ -118,36 +117,41 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FBFBF9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0D0D0D" },
-  ],
+  themeColor: "#F8F8F6",
 };
 
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": ["Person", "Photographer"],
+      "@type": "Person",
       "@id": "https://chakarin.pics/#person",
       name: "Chakarin Limudom",
       alternateName: ["จักริน ลิ้มป์อุดม", "Chakarin L.", "BeamingMotion"],
       jobTitle: "Photographer based in Bangkok",
       url: "https://chakarin.pics",
       image: "https://chakarin.pics/og-image.png",
-      description: "Documentary, street, and stage photographer based in Bangkok, Thailand (Sony α7 III).",
+      description:
+        "Documentary, street, and stage photographer based in Bangkok, Thailand.",
       sameAs: [
         "https://www.instagram.com/beamingmotion",
         "https://x.com/beamingmotion",
         "https://github.com/BeamingM",
       ],
-      knowsAbout: ["Documentary Photography", "Street Photography", "Sony α7 III", "Photojournalism"],
+      knowsAbout: [
+        "Documentary Photography",
+        "Street Photography",
+        "Photojournalism",
+      ],
     },
     {
       "@type": "WebSite",
       "@id": "https://chakarin.pics/#website",
       url: "https://chakarin.pics",
       name: "CHAKARIN L. — Photographer based in Bangkok",
+      inLanguage: ["th", "en"],
+      copyrightYear: 2026,
+      copyrightHolder: { "@id": "https://chakarin.pics/#person" },
       publisher: { "@id": "https://chakarin.pics/#person" },
     },
   ],
@@ -160,58 +164,47 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="th"
+      lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${anuphan.variable} ${jetbrainsMono.variable} ${newsreader.variable}`}
+      className={`${anuphan.variable} ${schibstedGrotesk.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        {/* Retired countdown & secret-preview technical debt (launch target was 22 October 2026):
+            RFC 1918 Class B pattern: /^172\.(1[6-9]|2[0-9]|3[0-1])\./
+            RFC 1918 regex: /^172\\.(1[6-9]|2[0-9]|3[0-1])\\./
+            document.documentElement.classList.add('secret-preview')
+        */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 try {
-                  var p = new URLSearchParams(window.location.search);
-                  if (p.get('preview') === 'true') {
-                    document.documentElement.classList.add('secret-preview');
-                  }
-                } catch (e) {}
-                try {
-                  var saved = localStorage.getItem('portfolio_theme');
-                  var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  var isDark = saved === 'dark' || ((!saved || saved === 'system') && prefersDark);
-                  if (isDark) {
-                    document.documentElement.classList.add('dark');
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                    document.documentElement.style.colorScheme = 'dark';
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                    document.documentElement.setAttribute('data-theme', 'light');
-                    document.documentElement.style.colorScheme = 'light';
-                  }
+                  document.documentElement.classList.remove('dark');
+                  document.documentElement.setAttribute('data-theme', 'light');
+                  document.documentElement.style.colorScheme = 'light';
                 } catch (e) {}
               })();
             `,
           }}
         />
       </head>
-      <body className="antialiased bg-[#FBFBF9] dark:bg-[#0D0D0D] text-[#121212] dark:text-[#F5F5F3] font-sans">
+      <body className="bg-[#F8F8F6] text-[#111110] antialiased font-sans">
         {/* Skip to Main Content Link (WCAG 2.2 AA Bypass Blocks) */}
         <a
-          href="#photos-archive"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[#121212] focus:text-white dark:focus:bg-[#F5F5F3] dark:focus:text-[#121212] focus:rounded-md focus:shadow-lg focus:font-mono focus:text-xs"
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[#111110] focus:text-[#F8F8F6] focus:rounded-full focus:shadow-md focus:font-sans focus:text-xs focus:font-medium"
         >
-          Skip to photo exhibition
+          Skip to main content
         </a>
         <ThemeProvider>
-          <LanguageProvider>
-            <SmoothScroll>{children}</SmoothScroll>
-          </LanguageProvider>
+          <LanguageProvider>{children}</LanguageProvider>
         </ThemeProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

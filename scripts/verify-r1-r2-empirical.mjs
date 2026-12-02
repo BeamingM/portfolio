@@ -538,20 +538,29 @@ runTest("R1:LENIS", "Lenis: Desktop window.lenis lifecycle with AtelierDrawer op
   assert.strictEqual(mockBody.style.overflow, "");
 });
 
-runTest("R1:LENIS", "Lenis: Mobile touch device isolation (zero touch event interception)", () => {
-  const smoothScrollCode = fs.readFileSync(path.join(root, "src/components/SmoothScroll.tsx"), "utf-8");
+runTest("R1:SCROLL", "Native 120Hz scrolling: SmoothScroll/Lenis removed and native <dialog> top-layer scroll containment active", () => {
+  // SmoothScroll / Lenis scroll-hijacking retired in v3 for native 120Hz iOS ProMotion & Chromium scroll
+  assert(
+    !fs.existsSync(path.join(root, "src/components/SmoothScroll.tsx")),
+    "Retired SmoothScroll.tsx must be deleted"
+  );
+  const layoutCode = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf-8");
+  assert(!layoutCode.includes("SmoothScroll"), "layout.tsx must NOT wrap children in SmoothScroll");
+  assert(!layoutCode.includes("lenis"), "layout.tsx must NOT instantiate Lenis");
 
-  // Verify mobile touch check
-  assert(smoothScrollCode.includes("const isCoarse = window.matchMedia(\"(pointer: coarse)\").matches"), "Must check pointer: coarse");
-  assert(smoothScrollCode.includes("const hasTouch = \"ontouchstart\" in window || navigator.maxTouchPoints > 0"), "Must check touch capability");
-  assert(smoothScrollCode.includes("setIsTouch(isCoarse || hasTouch || window.innerWidth < 768)"), "Must disable Lenis on mobile/tablet widths");
-  assert(smoothScrollCode.includes("if (isTouch) {\n    return <>{children}</>;\n  }"), "Must return raw children without Lenis when isTouch is true");
-
-  // Verify AtelierDrawer data attributes to prevent Lenis collision
+  // Verify AtelierDrawer uses native <dialog> top-layer scroll containment without body overflow lock
   const drawerCode = fs.readFileSync(path.join(root, "src/components/AtelierDrawer.tsx"), "utf-8");
-  assert(drawerCode.includes('data-lenis-prevent="true"'), "Drawer must declare data-lenis-prevent");
-  assert(drawerCode.includes('data-lenis-prevent-wheel="true"'), "Drawer must declare data-lenis-prevent-wheel");
-  assert(drawerCode.includes('data-lenis-prevent-touch="true"'), "Drawer must declare data-lenis-prevent-touch");
+  assert(drawerCode.includes("<dialog"), "AtelierDrawer must render native <dialog>");
+  assert(drawerCode.includes('closedby="any"'), "AtelierDrawer must set closedby='any'");
+  assert(drawerCode.includes('overscrollBehavior: "contain"'), "AtelierDrawer must contain overscroll");
+  assert(!drawerCode.includes("document.body.style.overflow"), "AtelierDrawer must NOT lock document.body.style.overflow");
+
+  // Verify PhotoModal uses native <dialog> + non-passive touchmove listener
+  const modalCode = fs.readFileSync(path.join(root, "src/components/PhotoModal.tsx"), "utf-8");
+  assert(modalCode.includes('closedby="any"'), "PhotoModal must set closedby='any'");
+  assert(modalCode.includes('addEventListener("touchmove", handleNativeTouchMove, { passive: false })'), "PhotoModal must register non-passive touchmove");
+  assert(modalCode.includes("if (e.cancelable) e.preventDefault()"), "PhotoModal must guard preventDefault with e.cancelable");
+  assert(!modalCode.includes("document.body.style.overflow"), "PhotoModal must NOT lock document.body.style.overflow");
 });
 
 runTest("R1:LENIS", "Lenis: Safe fallback when window.lenis is undefined (e.g. on mobile)", () => {
@@ -635,10 +644,10 @@ runTest("R2:VERCEL", "vercel.json root /(.*) security headers: 5 mandatory heade
 
 const { galleryItems } = await import(path.join(root, "src/config/gallery.ts"));
 
-runTest("R2:VERCEL", "Photo source regex '/photos/(.*)' matches all 45 catalog photos and rejects non-photos", () => {
+runTest("R2:VERCEL", "Photo source regex '/photos/(.*)' matches all 54 catalog photos and rejects non-photos", () => {
   const photoRegex = /^\/photos\/(.*)$/;
 
-  // Assert all 45 photos match
+  // Assert all 54 photos match
   for (const item of galleryItems) {
     assert(photoRegex.test(item.src), `Photo src ${item.src} must match /photos/(.*)`);
   }
@@ -709,7 +718,7 @@ runTest("ADVERSARIAL:HISTORY", "100-step random photo walk history depth invaria
   });
 
   const photoIds = galleryItems.map((p) => p.id);
-  assert(photoIds.length === 45);
+  assert(photoIds.length === 54);
 
   // Initial modal open
   controller.onPhotoChange({ id: photoIds[0] });

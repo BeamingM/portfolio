@@ -10,7 +10,7 @@ console.log("Testing Assets, JPEG SOF Markers, Unicode Integrity & Masonry Math"
 console.log("==================================================================\n");
 
 // Dynamic import of gallery items and sections
-const { galleryItems, gallerySections } = await import(path.join(root, "src/config/gallery.ts"));
+const { galleryItems, gallerySections, siteProfile } = await import(path.join(root, "src/config/gallery.ts"));
 assert(Array.isArray(gallerySections) && gallerySections.length === 4, "gallerySections must be 4 sections");
 
 let totalTests = 0;
@@ -124,13 +124,13 @@ function parseJpegHeaders(filePath) {
 // ===================================================================
 // SUITE 1: Physical File Existence & Size Invariants (< 1.5MB)
 // ===================================================================
-console.log("--- SUITE 1: Physical Asset Audit (All 45 photos) ---");
+console.log("--- SUITE 1: Physical Asset Audit (All 54 photos) ---");
 
-runTest("ASSETS", "Catalog contains exactly 45 photo entries", () => {
-  assert.strictEqual(galleryItems.length, 45, `Expected 45 items, found ${galleryItems.length}`);
+runTest("ASSETS", "Catalog contains exactly 54 photo entries", () => {
+  assert.strictEqual(galleryItems.length, 54, `Expected 54 items, found ${galleryItems.length}`);
 });
 
-runTest("ASSETS", "Photo IDs and src paths are unique across all 45 items", () => {
+runTest("ASSETS", "Photo IDs and src paths are unique across all 54 items", () => {
   const ids = new Set();
   const srcs = new Set();
   for (const item of galleryItems) {
@@ -193,48 +193,66 @@ for (const item of galleryItems) {
 }
 
 // ===================================================================
-// SUITE 3: Byte-Exact Greek α (U+03B1) Camera Invariant
+// SUITE 3: Zero Camera/Gear Slop Verification (All 54 items + src/)
 // ===================================================================
-console.log("\n--- SUITE 3: Byte-Exact Greek α (U+03B1) Verification ---");
+console.log("\n--- SUITE 3: Zero Camera/Gear Slop Verification ---");
+
+const BANNED_GEAR_SLOP_REGEX =
+  /Sony|α7|a7\s*III|FE\s*28-70|28-70mm|Full-Frame|24\.2\s*MP|Equipment\s*&\s*Specs|อุปกรณ์ถ่ายภาพ|อุปกรณ์และระบบกล้อง|ระบบกล้องหลัก|Camera System|ชุดเลนส์ประจำตัว|Optics|ข้อมูลกล้อง|ค่ากล้อง|Optical Telemetry/i;
 
 for (const item of galleryItems) {
-  runTest("GREEK_ALPHA", `specs.camera byte-exactness for ${item.id}`, () => {
-    const cam = item.specs.camera;
-    assert.strictEqual(cam, "Sony α7 III", `Camera string must equal 'Sony α7 III' on ${item.id}`);
-
-    // Byte & Codepoint inspection:
-    // "Sony α7 III":
-    // index 0: 'S' (U+0053)
-    // index 1: 'o' (U+006F)
-    // index 2: 'n' (U+006E)
-    // index 3: 'y' (U+0079)
-    // index 4: ' ' (U+0020)
-    // index 5: 'α' (U+03B1)
-    // index 6: '7' (U+0037)
-    // index 7: ' ' (U+0020)
-    // index 8: 'I' (U+0049)
-    // index 9: 'I' (U+0049)
-    // index 10: 'I' (U+0049)
-    assert.strictEqual(cam.length, 11, `Expected string length 11, got ${cam.length}`);
-    const codePointAt5 = cam.codePointAt(5);
-    assert.strictEqual(
-      codePointAt5,
-      0x03B1,
-      `Expected codepoint 0x03B1 at index 5, got 0x${codePointAt5.toString(16)}`
-    );
-
-    // Verify UTF-8 buffer representation
-    const buf = Buffer.from(cam, "utf-8");
-    // 'S' (0x53), 'o' (0x6f), 'n' (0x6e), 'y' (0x79), ' ' (0x20),
-    // Greek α is encoded in UTF-8 as two bytes: 0xCE 0xB1
-    // '7' (0x37), ' ' (0x20), 'I' (0x49), 'I' (0x49), 'I' (0x49)
-    assert.strictEqual(buf[5], 0xCE, `Byte 5 must be 0xCE`);
-    assert.strictEqual(buf[6], 0xB1, `Byte 6 must be 0xB1`);
-
-    // Ensure NO Latin 'a' (0x61)
-    assert(!buf.includes(0x61), `specs.camera contains Latin 'a' (0x61)`);
+  runTest("ZERO_GEAR_SLOP", `Zero camera/lens hardware fields on ${item.id}`, () => {
+    assert.strictEqual(item.specs.camera, undefined, `specs.camera must be removed on ${item.id}`);
+    assert.strictEqual(item.specs.lens, undefined, `specs.lens must be removed on ${item.id}`);
+    const serialized = JSON.stringify(item);
+    const match = serialized.match(BANNED_GEAR_SLOP_REGEX);
+    assert(!match, `Banned camera/gear string "${match?.[0]}" found in ${item.id}`);
   });
 }
+
+runTest("ZERO_GEAR_SLOP", "siteProfile.gear removed and 0 banned camera/gear mentions across src/ and DESIGN.md", () => {
+  assert.strictEqual(siteProfile.gear, undefined, "siteProfile.gear must be removed");
+  function scanFiles(dir) {
+    let files = [];
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (!["node_modules", ".next", ".git"].includes(ent.name)) {
+          files = files.concat(scanFiles(full));
+        }
+      } else if (/\.(tsx?|css|mjs|json)$/.test(ent.name)) {
+        files.push(full);
+      }
+    }
+    return files;
+  }
+  const targets = [...scanFiles(path.join(root, "src")), path.join(root, "DESIGN.md")];
+  const hits = [];
+  for (const file of targets) {
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, "utf-8");
+    const m = text.match(BANNED_GEAR_SLOP_REGEX);
+    if (m) hits.push(`${path.relative(root, file)} (${m[0]})`);
+  }
+  assert.strictEqual(hits.length, 0, `Banned camera/gear mentions found: ${hits.join(", ")}`);
+});
+
+runTest("NARRATIVE_GROUPING", "v3 narrative series grouping preserves all 54 unique plates (18/18/18) with 0 interleaveAcrossSeries", () => {
+  const bookCode = fs.readFileSync(path.join(root, "src/components/EditorialPhotobook.tsx"), "utf-8");
+  assert(bookCode.includes("groupPhotosBySeries"), "EditorialPhotobook must export/use groupPhotosBySeries");
+  assert(bookCode.includes("orderPhotosByNarrative"), "EditorialPhotobook must export/use orderPhotosByNarrative");
+  assert(!bookCode.includes("interleaveAcrossSeries"), "EditorialPhotobook must NOT use legacy interleaveAcrossSeries shuffling");
+
+  const grouped = new Map();
+  for (const item of galleryItems) {
+    const key = item.series || item.sectionId;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(item);
+  }
+  const flattened = Array.from(grouped.values()).flat();
+  assert.strictEqual(flattened.length, 54, "Grouped narrative chapters must contain all 54 plates");
+  assert.strictEqual(new Set(flattened.map((p) => p.id)).size, 54, "All 54 grouped plates must be unique");
+});
 
 // ===================================================================
 // SUITE 4: Masonry Layout Math & Column Height Discrepancy (< 10%)
@@ -326,19 +344,24 @@ function simulateDualColumnMasonry(orderedPhotos, activeSection, limit = ordered
   const rightEntries = [];
 
   const showEmbed = activeSection === "all" || activeSection === "tu-photo";
-  let embedPlaced = false;
+  const EMBED_INDICES = [4, 12]; // Dual Instagram embeds (DeooobFH8Nc + DcbOhDcmWNE)
+  const embedPlacedFlags = new Set();
+
+  const placeEmbed = () => {
+    const embedAspect = 1.25;
+    if (heightL <= heightR) {
+      leftEntries.push({ type: "embed", aspect: embedAspect });
+      heightL += embedAspect;
+    } else {
+      rightEntries.push({ type: "embed", aspect: embedAspect });
+      heightR += embedAspect;
+    }
+  };
 
   visible.forEach((photo, idx) => {
-    if (showEmbed && !embedPlaced && idx === 4) {
-      embedPlaced = true;
-      const embedAspect = 1.25;
-      if (heightL <= heightR) {
-        leftEntries.push({ type: "embed", aspect: embedAspect });
-        heightL += embedAspect;
-      } else {
-        rightEntries.push({ type: "embed", aspect: embedAspect });
-        heightR += embedAspect;
-      }
+    if (showEmbed && EMBED_INDICES.includes(idx) && !embedPlacedFlags.has(idx)) {
+      embedPlacedFlags.add(idx);
+      placeEmbed();
     }
 
     const aspect = (photo.height || 1600) / (photo.width || 2400);
@@ -351,14 +374,12 @@ function simulateDualColumnMasonry(orderedPhotos, activeSection, limit = ordered
     }
   });
 
-  if (showEmbed && !embedPlaced && visible.length > 0) {
-    const embedAspect = 1.25;
-    if (heightL <= heightR) {
-      leftEntries.push({ type: "embed", aspect: embedAspect });
-      heightL += embedAspect;
-    } else {
-      rightEntries.push({ type: "embed", aspect: embedAspect });
-      heightR += embedAspect;
+  if (showEmbed && visible.length > 0) {
+    for (const ei of EMBED_INDICES) {
+      if (!embedPlacedFlags.has(ei)) {
+        embedPlacedFlags.add(ei);
+        placeEmbed();
+      }
     }
   }
 
@@ -376,20 +397,20 @@ function simulateDualColumnMasonry(orderedPhotos, activeSection, limit = ordered
   };
 }
 
-// Test All View at full capacity (all 45 photos)
-runTest("MASONRY_MATH", "Dual-column height balance across full catalog (45 photos) < 10%", () => {
+// Test All View at full capacity (all 54 photos)
+runTest("MASONRY_MATH", "Dual-column height balance across full catalog (54 photos) < 10%", () => {
   const ordered = getOrderedPhotos(galleryItems, "all");
-  assert.strictEqual(ordered.length, 45, `Ordered photos length must be 45, got ${ordered.length}`);
-  const result = simulateDualColumnMasonry(ordered, "all", 45);
-  console.log(`   [Metrics - All 45]: Height Left=${result.heightL.toFixed(3)}, Height Right=${result.heightR.toFixed(3)}, Discrepancy=${result.discrepancyPercent}`);
+  assert.strictEqual(ordered.length, 54, `Ordered photos length must be 54, got ${ordered.length}`);
+  const result = simulateDualColumnMasonry(ordered, "all", 54);
+  console.log(`   [Metrics - All 54]: Height Left=${result.heightL.toFixed(3)}, Height Right=${result.heightR.toFixed(3)}, Discrepancy=${result.discrepancyPercent}`);
   assert(
     result.discrepancy < 0.10,
     `Full catalog height discrepancy exceeds 10%: ${result.discrepancyPercent}`
   );
 });
 
-// Test Progressive Batches (12, 24, 36, 45) for All Archive
-const batches = [12, 24, 36, 45];
+// Test Progressive Batches (12, 24, 36, 54) for All Archive
+const batches = [12, 24, 36, 54];
 for (const b of batches) {
   runTest("MASONRY_PROGRESSIVE", `Batch size ${b} height discrepancy < 10%`, () => {
     const ordered = getOrderedPhotos(galleryItems, "all");
@@ -405,10 +426,10 @@ for (const b of batches) {
 // Test Individual Sections (personal, tu-photo, psctu)
 const sections = ["personal", "tu-photo", "psctu"];
 for (const s of sections) {
-  runTest("MASONRY_SECTIONS", `Section '${s}' (15 photos) height discrepancy < 10%`, () => {
+  runTest("MASONRY_SECTIONS", `Section '${s}' (18 photos) height discrepancy < 10%`, () => {
     const ordered = getOrderedPhotos(galleryItems, s);
-    assert.strictEqual(ordered.length, 15, `Section '${s}' expected 15 items, got ${ordered.length}`);
-    const result = simulateDualColumnMasonry(ordered, s, 15);
+    assert.strictEqual(ordered.length, 18, `Section '${s}' expected 18 items, got ${ordered.length}`);
+    const result = simulateDualColumnMasonry(ordered, s, 18);
     console.log(`   [Metrics - Section ${s}]: Height Left=${result.heightL.toFixed(3)}, Height Right=${result.heightR.toFixed(3)}, Discrepancy=${result.discrepancyPercent}`);
     assert(
       result.discrepancy < 0.10,
@@ -424,9 +445,9 @@ console.log("\n--- SUITE 5: Bresenham Interleaving & Orientation Clustering ---"
 
 runTest("INTERLEAVER", "Bresenham interleave preserves all items with zero loss and zero duplicates", () => {
   const ordered = getOrderedPhotos(galleryItems, "all");
-  assert.strictEqual(ordered.length, 45, "Must retain 45 items");
+  assert.strictEqual(ordered.length, 54, "Must retain 54 items");
   const uniqueIds = new Set(ordered.map((p) => p.id));
-  assert.strictEqual(uniqueIds.size, 45, "Must retain 45 unique items without duplicates");
+  assert.strictEqual(uniqueIds.size, 54, "Must retain 54 unique items without duplicates");
 });
 
 function analyzeClusters(photos) {
@@ -467,7 +488,7 @@ runTest("CLUSTERING", "All Archive orientation run lengths are smooth without la
   console.log(`   [Cluster Analysis - All]: Landscapes=${totalL}, Portraits=${totalP}, Max L Run=${stats.maxLandscapeRun}, Max P Run=${stats.maxPortraitRun}`);
   console.log(`   Runs summary:`, stats.runs.map((r) => `${r.orientation[0].toUpperCase()}${r.count}`).join("-"));
 
-  // Theoretical Bresenham bound: with ratio 30:15 (2:1), max landscape run is 2 (or 3 at boundaries), max portrait run is 1
+  // Theoretical Bresenham bound: with ratio 36:18 (2:1), max landscape run is 2 (or 3 at boundaries), max portrait run is 1
   assert(stats.maxLandscapeRun <= 3, `Landscape run too long: ${stats.maxLandscapeRun}`);
   assert(stats.maxPortraitRun <= 2, `Portrait run too long: ${stats.maxPortraitRun}`);
 });

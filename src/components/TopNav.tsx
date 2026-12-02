@@ -1,279 +1,319 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import BrandMark from "./BrandMark";
 import { triggerHaptic } from "@/utils/haptics";
 import { useLanguage } from "@/context/LanguageContext";
-import { useTheme } from "@/context/ThemeContext";
-import { Sun, Moon, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 
-interface TopNavProps {
+export type GalleryViewMode = "monograph";
+
+export interface TopNavProps {
   onOpenAbout: () => void;
   onSelectSection?: (sectionId: string) => void;
   activeSection?: string;
   counts?: Record<string, number>;
+  isDrawerOpen?: boolean;
 }
+
+interface SlidingOption<T extends string> {
+  id: T;
+  label: string;
+  hideLabelBelowXl?: boolean;
+  ariaLabel?: string;
+  title?: string;
+  icon?: React.ReactNode;
+  dataAttrName?: "data-section-tab" | "data-view-mode";
+}
+
+function SlidingSegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  className = "",
+  tabClassName = "",
+  syncKey = "",
+}: {
+  options: SlidingOption<T>[];
+  value: T;
+  onChange: (next: T) => void;
+  ariaLabel: string;
+  className?: string;
+  tabClassName?: string;
+  syncKey?: string;
+}) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMountedRef = useRef(false);
+  const prevSyncKeyRef = useRef(syncKey);
+
+  const positionPill = useCallback((targetValue: T, animate: boolean) => {
+    const pill = pillRef.current;
+    const activeTab = tabRefs.current[targetValue];
+    if (!pill || !activeTab) return;
+
+    const left = activeTab.offsetLeft;
+    const width = activeTab.offsetWidth;
+    if (width <= 0) return;
+
+    if (!animate) {
+      const prevTransition = pill.style.transition;
+      pill.style.transition = "none";
+      pill.style.transform = `translateX(${left}px)`;
+      pill.style.width = `${width}px`;
+      pill.style.opacity = "1";
+      void pill.offsetWidth;
+      pill.style.transition = prevTransition;
+    } else {
+      pill.style.transform = `translateX(${left}px)`;
+      pill.style.width = `${width}px`;
+      pill.style.opacity = "1";
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const syncChanged = prevSyncKeyRef.current !== syncKey;
+    prevSyncKeyRef.current = syncKey;
+    const shouldAnimate = hasMountedRef.current && !syncChanged;
+    positionPill(value, shouldAnimate);
+    hasMountedRef.current = true;
+  }, [value, syncKey, positionPill]);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+
+    const snap = () => positionPill(value, false);
+    const rafId = window.requestAnimationFrame(snap);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(snap);
+      ro.observe(bar);
+    }
+    window.addEventListener("resize", snap);
+
+    let active = true;
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) snap();
+      });
+    }
+
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener("resize", snap);
+    };
+  }, [value, syncKey, positionPill]);
+
+  return (
+    <div
+      ref={barRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      className={`t-tabs border border-black/[0.06] ${className}`}
+    >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className="t-tabs-pill opacity-0"
+      />
+      {options.map((opt) => {
+        const isActive = value === opt.id;
+        const dataAttrs =
+          opt.dataAttrName === "data-section-tab"
+            ? { "data-section-tab": opt.id }
+            : opt.dataAttrName === "data-view-mode"
+              ? { "data-view-mode": opt.id }
+              : {};
+        return (
+          <button
+            key={opt.id}
+            ref={(el) => {
+              tabRefs.current[opt.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            aria-label={opt.ariaLabel}
+            title={opt.title}
+            data-active={isActive ? "true" : "false"}
+            {...dataAttrs}
+            onClick={() => {
+              triggerHaptic("light");
+              onChange(opt.id);
+            }}
+            className={`t-tab inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-xs font-medium leading-none active:scale-[0.97] ${tabClassName}`}
+          >
+            {opt.icon}
+            {opt.hideLabelBelowXl ? (
+              <span className="hidden xl:inline">{opt.label}</span>
+            ) : opt.label ? (
+              <span>{opt.label}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 
 export default function TopNav({
   onOpenAbout,
   onSelectSection,
   activeSection = "all",
+  isDrawerOpen = false,
 }: TopNavProps) {
-  const { lang, setLang, t } = useLanguage();
-  const { resolvedTheme, toggleTheme } = useTheme();
-
-  const [progress, setProgress] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
-  const [windowWidth, setWindowWidth] = useState(1200);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const w = window.innerWidth;
-      setWindowWidth(w);
-      setIsMobile(w < 768);
-    };
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  const [heroFilterTop, setHeroFilterTop] = useState(1200 > 768 ? 390 : 430);
-
-  // Measure exact position of hero filter anchor in DOM, adjusting dynamically for any text length or language
-  useEffect(() => {
-    const measureAnchor = () => {
-      const anchor = document.getElementById("hero-filter-anchor");
-      if (anchor) {
-        const rect = anchor.getBoundingClientRect();
-        const scroll = window.pageYOffset || document.documentElement.scrollTop || 0;
-        const actualTop = rect.top + scroll;
-        if (actualTop > 100) {
-          setHeroFilterTop(Math.round(actualTop));
-        }
-      }
-    };
-
-    measureAnchor();
-    if (typeof document !== "undefined" && document.fonts) {
-      document.fonts.ready.then(measureAnchor);
-    }
-    const t1 = setTimeout(measureAnchor, 60);
-    const t2 = setTimeout(measureAnchor, 300);
-    window.addEventListener("resize", measureAnchor);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      window.removeEventListener("resize", measureAnchor);
-    };
-  }, [activeSection, lang, windowWidth, isMobile]);
-
-  // Robust native scroll listener guaranteeing smooth progress on mobile & desktop
-  const scrollThreshold = Math.max(heroFilterTop - (isMobile ? 14 : 18) - 100, 180);
+  const { lang } = useLanguage();
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      const scroll =
-        window.pageYOffset ||
-        window.scrollY ||
-        document.documentElement.scrollTop ||
-        document.body.scrollTop ||
-        0;
-      // 0 at top of hero, 1 once scrolled past hero anchor
-      const raw = Math.min(Math.max(scroll / scrollThreshold, 0), 1);
-      // Smoothstep curve: 3x^2 - 2x^3
-      const eased = raw * raw * (3 - 2 * raw);
-      setProgress(eased);
+      setIsScrolled(window.scrollY > 24);
     };
-
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("touchmove", handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("touchmove", handleScroll);
-    };
-  }, [scrollThreshold]);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
-  const navLinks = [
-    { id: "all", label: t("navAll") },
-    { id: "personal", label: t("navPersonal") },
-    { id: "tu-photo", label: t("navTuPhoto") },
-    { id: "psctu", label: t("navPscTu") },
+  const categoryOptions: SlidingOption<string>[] = [
+    {
+      id: "all",
+      label: lang === "th" ? "ทั้งหมด" : "All",
+      dataAttrName: "data-section-tab",
+    },
+    {
+      id: "personal",
+      label: lang === "th" ? "ภาพส่วนตัว" : "Personal",
+      dataAttrName: "data-section-tab",
+    },
+    {
+      id: "tu-photo",
+      label: lang === "th" ? "กิจกรรม มธ." : "TU Photo",
+      dataAttrName: "data-section-tab",
+    },
+    {
+      id: "psctu",
+      label: "PSC.TU",
+      dataAttrName: "data-section-tab",
+    },
   ];
 
-  // Side padding matches container: px-4 on mobile (<640), px-6 on sm, px-12 on lg
-  const sidePad = windowWidth < 640 ? 16 : windowWidth < 1024 ? 24 : 48;
-  const factor = 1 - progress;
 
-  // Exact clearance from BrandMark guaranteeing zero overlap with "BeamingMotion"
-  const isDesktop = windowWidth >= 1024;
-  const brandMarkClearance = isDesktop ? 360 : isMobile ? 104 : 138;
-  const navLeft = sidePad + brandMarkClearance;
-  const navTop = isMobile ? 14 : 18;
+
+  const isVisible = isScrolled || Boolean(isDrawerOpen);
 
   return (
-    <>
-      {/* 1. Progressive Blur Layer */}
-      <div
-        className="progressive-blur-header"
-        style={{
-          opacity: progress,
-          pointerEvents: "none",
-        }}
-        aria-hidden="true"
-      />
-
-      {/* 2. Unified Morphing Layer: BrandMark & Filter Bar glide together as one continuous piece */}
-      <div className="fixed top-0 left-0 w-full z-50 pointer-events-none select-none">
-        {/* BrandMark: Center Hero -> Top-Left Nav */}
-        <div
-          style={{
-            position: "absolute",
-            left: `calc(${sidePad}px + ${factor} * (50% - ${sidePad}px))`,
-            top: `${(isMobile ? 18 : 26) + factor * (isMobile ? 44 : 50)}px`,
-            transform: `translate3d(-${factor * 50}%, 0, 0) scale(${1 + factor * (isMobile ? 0.08 : 0.35)})`,
-            transformOrigin: "center center",
-            willChange: "left, top, transform",
-          }}
-          role={progress > 0.25 ? "button" : undefined}
-          tabIndex={progress > 0.25 ? 0 : undefined}
-          aria-label={progress > 0.25 ? "Scroll to top" : undefined}
-          onKeyDown={(e) => {
-            if (progress > 0.25 && (e.key === "Enter" || e.key === " ")) {
-              e.preventDefault();
-              triggerHaptic("light");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-          }}
-          className={`pointer-events-auto shrink-0 ${
-            progress > 0.25 ? "max-w-[calc(100vw-180px)] cursor-pointer" : "cursor-default"
-          }`}
-          onClick={() => {
-            if (progress > 0.25) {
-              triggerHaptic("light");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-          }}
-        >
-          <BrandMark
-            centerFactor={factor}
-            collapseSecondary={(isMobile || windowWidth < 1024) && progress > 0.15}
-          />
+    <header
+      className={`fixed top-0 inset-x-0 z-40 w-full bg-[#F8F8F6]/94 border-b border-black/[0.08] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+        isVisible
+          ? "opacity-100 translate-y-0 pointer-events-auto"
+          : "opacity-0 -translate-y-2 pointer-events-none focus-within:opacity-100 focus-within:translate-y-0 focus-within:pointer-events-auto"
+      }`}
+    >
+      {/* Primary Single-Row Bar (48px mobile / 52px desktop) */}
+      <div className="relative max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-10 h-12 md:h-[52px] flex items-center justify-between gap-3">
+        {/* Left: Architectural BrandMark (scroll-to-top button only when scrolled) */}
+        <div className="shrink-0 min-w-0">
+          {isScrolled ? (
+            <button
+              type="button"
+              aria-label={lang === "th" ? "เลื่อนขึ้นด้านบน" : "Scroll to top"}
+              className="cursor-pointer text-left bg-transparent border-0 p-0 py-1"
+              onClick={() => {
+                triggerHaptic("light");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <BrandMark showSubtitle={false} collapseSecondary={true} />
+            </button>
+          ) : (
+            <div className="py-1">
+              <BrandMark showSubtitle={false} collapseSecondary={true} />
+            </div>
+          )}
         </div>
 
-        {/* Filter Bar: Center Hero -> Top Nav beside BrandMark (desktop) / fades out centered on mobile */}
-        <div
-          style={{
-            position: "absolute",
-            left: isMobile
-              ? "50%"
-              : `calc(${navLeft}px + ${factor} * (50% - ${navLeft}px))`,
-            top: `${navTop + factor * (heroFilterTop - navTop)}px`,
-            transform: isMobile
-              ? "translate3d(-50%, 0, 0)"
-              : `translate3d(-${factor * 50}%, 0, 0)`,
-            willChange: "left, top, transform",
-            maxWidth:
-              factor > 0.35
-                ? "94vw"
-                : `calc(100vw - ${navLeft + 200}px)`,
-            opacity: isMobile ? Math.max(0, (factor - 0.25) / 0.75) : 1,
-            pointerEvents: isMobile && factor <= 0.25 ? "none" : "auto",
-          }}
-          className={`pointer-events-auto items-center select-none ${
-            factor <= 0.25 ? "hidden md:flex" : "flex"
-          }`}
+        {/* Center (Desktop >= md): Sliding Segmented Category Filter */}
+        {onSelectSection && (
+          <div className="hidden md:flex items-center justify-center md:absolute md:left-1/2 md:-translate-x-1/2">
+            <SlidingSegmentedControl
+              options={categoryOptions}
+              value={activeSection}
+              onChange={onSelectSection}
+              ariaLabel={
+                lang === "th" ? "กรองหมวดภาพถ่าย" : "Filter gallery series"
+              }
+              syncKey={lang}
+              tabClassName="h-[28px] min-w-[82px] px-3"
+            />
+          </div>
+        )}
+
+        {/* Right: Unified Icon-Only Menu Trigger */}
+        <div className="flex items-center shrink-0">
+          <button
+            onClick={() => {
+              triggerHaptic("light");
+              onOpenAbout();
+            }}
+            type="button"
+            aria-expanded={isDrawerOpen}
+            aria-controls="atelier-drawer"
+            aria-label="Open menu"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[#595854] hover:text-[#111110] hover:bg-black/[0.05] active:scale-[0.96] transition-[background-color,color,transform] duration-[150ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer shrink-0"
+          >
+            <Menu className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Razor-Thin Sticky Horizontal Category Strip (36px, <10% total mobile chrome) */}
+      {onSelectSection && (
+        <nav
+          aria-label={
+            lang === "th" ? "หมวดหมู่แกลเลอรี" : "Gallery categories"
+          }
+          className="md:hidden h-9 border-t border-black/[0.06] bg-[#F8F8F6]/96 px-3.5 flex items-center overflow-x-auto no-scrollbar"
         >
-          {/* Full Horizontal Tabs (in hero on mobile, and morphs into top nav on desktop) */}
-          <div className="flex items-center gap-1 sm:gap-1.5 p-1 bg-[#F4F4F0] dark:bg-[#1A1A19] border border-[#E5E5DF] dark:border-[#2C2C2B] rounded-full overflow-x-auto no-scrollbar shadow-2xs">
-            {navLinks.map((link) => {
-              const isActive = activeSection === link.id;
+          <div className="flex items-center gap-4 min-w-max mx-auto">
+            {categoryOptions.map((cat) => {
+              const isActive = activeSection === cat.id;
               return (
                 <button
-                  key={link.id}
+                  key={cat.id}
                   onClick={() => {
                     triggerHaptic("light");
-                    onSelectSection?.(link.id);
+                    onSelectSection(cat.id);
                   }}
                   type="button"
-                  className={`flex items-center px-4 sm:px-4 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-full text-xs sm:text-[13px] font-mono tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  aria-pressed={isActive}
+                  data-mobile-section-tab={cat.id}
+                  data-active={isActive ? "true" : "false"}
+                  className={`relative h-9 px-1 inline-flex items-center text-xs font-sans whitespace-nowrap cursor-pointer transition-colors duration-[150ms] ${
                     isActive
-                      ? "bg-[#121212] dark:bg-[#F5F5F3] text-white dark:text-[#121212] font-bold shadow-xs"
-                      : "text-[#737373] dark:text-[#9E9E9C] hover:text-[#121212] dark:hover:text-[#F5F5F3] hover:bg-white/70 dark:hover:bg-[#282827]"
+                      ? "text-[#111110] font-semibold"
+                      : "text-[#595854] font-normal hover:text-[#111110]"
                   }`}
                 >
-                  <span>{link.label}</span>
+                  <span>{cat.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#111110]"
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
-        </div>
-      </div>
-
-      {/* 3. Top Navigation Right Controls */}
-      <header className="fixed top-0 left-0 w-full z-50 h-14 sm:h-20 flex items-center justify-end px-4 sm:px-6 md:px-12 select-none pointer-events-none overflow-x-hidden max-w-full">
-        {/* Desktop Controls (>= 768px): Full navigation with Dark Mode, TH|EN, and About Me button */}
-        <div className="hidden md:flex items-center gap-2 font-mono text-xs pointer-events-auto shrink-0 ml-auto">
-          {/* Theme Toggle (Dark / Light mode - Single Icon Button) */}
-          <button
-            onClick={() => {
-              triggerHaptic("light");
-              toggleTheme();
-            }}
-            type="button"
-            title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="w-8 h-8 rounded-full border border-[#E5E5DF] dark:border-[#2C2C2B] bg-[#FFFFFF] dark:bg-[#181818] text-[#121212] dark:text-[#F5F5F3] hover:border-[#121212] dark:hover:border-[#F5F5F3] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
-            aria-label="Toggle theme mode"
-          >
-            {resolvedTheme === "dark" ? (
-              <Sun className="w-3.5 h-3.5 text-[#FFA000]" />
-            ) : (
-              <Moon className="w-3.5 h-3.5 text-[#121212]" />
-            )}
-          </button>
-
-          {/* Language Switcher: Single Toggle Button */}
-          <button
-            onClick={() => {
-              triggerHaptic("light");
-              setLang(lang === "th" ? "en" : "th");
-            }}
-            type="button"
-            title={lang === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย"}
-            aria-label="Toggle language"
-            className="h-8 px-2.5 rounded-full border border-[#E5E5DF] dark:border-[#2C2C2B] bg-[#FFFFFF] dark:bg-[#181818] text-[#121212] dark:text-[#F5F5F3] hover:border-[#121212] dark:hover:border-[#F5F5F3] transition-colors cursor-pointer text-xs font-mono font-bold shadow-2xs shrink-0 flex items-center justify-center"
-          >
-            <span>{lang === "th" ? "EN" : "TH"}</span>
-          </button>
-
-          {/* About Me Trigger */}
-          <button
-            onClick={() => {
-              triggerHaptic("light");
-              onOpenAbout();
-            }}
-            type="button"
-            className="flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-[#121212] dark:border-[#F5F5F3] bg-[#121212] dark:bg-[#F5F5F3] text-white dark:text-[#121212] hover:bg-[#FF9500] dark:hover:bg-[#FFA000] hover:border-[#FF9500] dark:hover:border-[#FFA000] hover:text-white dark:hover:text-[#121212] transition-colors cursor-pointer text-xs sm:text-[13px] font-sans font-semibold tracking-wide shadow-xs shrink-0"
-          >
-            <span>{t("aboutMe")}</span>
-          </button>
-        </div>
-
-        {/* Mobile Controls (< 768px): Sleek Hamburger/Menu Icon button without redundant text */}
-        <div className="flex md:hidden items-center pointer-events-auto shrink-0 ml-auto">
-          <button
-            onClick={() => {
-              triggerHaptic("light");
-              onOpenAbout();
-            }}
-            type="button"
-            className="w-11 h-11 rounded-full border border-[#E5E5DF] dark:border-[#2C2C2B] bg-[#FFFFFF]/90 dark:bg-[#181818]/90 backdrop-blur-md text-[#121212] dark:text-[#F5F5F3] hover:border-[#121212] dark:hover:border-[#F5F5F3] active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-2xs min-w-[44px] min-h-[44px]"
-            aria-label="Open menu"
-          >
-            <Menu className="w-4 h-4 text-[#121212] dark:text-[#F5F5F3]" />
-          </button>
-        </div>
-      </header>
-    </>
+        </nav>
+      )}
+    </header>
   );
 }

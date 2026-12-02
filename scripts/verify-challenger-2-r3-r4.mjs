@@ -3,6 +3,7 @@ import path from "path";
 import assert from "assert";
 
 const root = process.cwd();
+const RAW_EMAILS = ["hello@chakarin.pics", "contact.chakarin@gmail.com"];
 
 console.log("==================================================================");
 console.log("CHALLENGER 2 EMPIRICAL TEST SUITE: R3 PRIVACY & R4 VERIFICATION");
@@ -15,7 +16,10 @@ let failedChecks = 0;
 function check(title, fn) {
   totalChecks++;
   try {
-    fn();
+    const res = fn();
+    if (res && typeof res.then === "function") {
+      throw new Error(`Check '${title}' returned a Promise in synchronous runner — must be synchronous.`);
+    }
     console.log(`[PASS] ${title}`);
     passedChecks++;
   } catch (err) {
@@ -53,12 +57,12 @@ check("Build output directory .next exists and has static chunks", () => {
   assert(chunks.length > 0, "There must be static chunks generated");
 });
 
-check("Scan .next/static/chunks/ for occurrences of plain text 'contact.chakarin@gmail.com'", () => {
+check("Scan .next/static/chunks/ for occurrences of plain text contact emails (hello@chakarin.pics / legacy gmail)", () => {
   const chunks = walkDir(path.join(root, ".next/static/chunks"));
   const leakedChunks = [];
   for (const chunk of chunks) {
     const content = fs.readFileSync(chunk, "utf-8");
-    if (content.includes("contact.chakarin@gmail.com")) {
+    if (RAW_EMAILS.some((e) => content.includes(e))) {
       leakedChunks.push(path.relative(root, chunk));
     }
   }
@@ -76,7 +80,7 @@ check("Scan static HTML export (.next/server/app/**/*.html) for raw email", () =
   const leakedHtml = [];
   for (const f of htmlFiles) {
     const content = fs.readFileSync(f, "utf-8");
-    if (content.includes("contact.chakarin@gmail.com")) {
+    if (RAW_EMAILS.some((e) => content.includes(e))) {
       leakedHtml.push(path.relative(root, f));
     }
   }
@@ -93,7 +97,7 @@ check("Scan React Server Component (RSC) payloads (.next/server/app/**/*.rsc) fo
   const leakedRsc = [];
   for (const f of rscFiles) {
     const content = fs.readFileSync(f, "utf-8");
-    if (content.includes("contact.chakarin@gmail.com")) {
+    if (RAW_EMAILS.some((e) => content.includes(e))) {
       leakedRsc.push(path.relative(root, f));
     }
   }
@@ -109,39 +113,75 @@ check("Scan React Server Component (RSC) payloads (.next/server/app/**/*.rsc) fo
 // -------------------------------------------------------------
 console.log("\n--- Suite 2: System Invariants Inspection ---");
 
-check("Sony camera spec invariant: 0 occurrences of ASCII 'Sony a7 III' or 'Sony A7 III' across src/", () => {
+const { galleryItems, siteProfile } = await import(path.join(root, "src/config/gallery.ts"));
+
+const BANNED_GEAR_SLOP_REGEX =
+  /Sony|α7|a7\s*III|FE\s*28-70|28-70mm|Full-Frame|24\.2\s*MP|Equipment\s*&\s*Specs|อุปกรณ์ถ่ายภาพ|อุปกรณ์และระบบกล้อง|ระบบกล้องหลัก|Camera System|ชุดเลนส์ประจำตัว|Optics|ข้อมูลกล้อง|ค่ากล้อง|Optical Telemetry/i;
+
+check("Zero Camera/Gear Slop invariant: 0 camera brand, lens model, or equipment strings across src/ and DESIGN.md", () => {
   const srcFiles = walkDir(path.join(root, "src"));
-  const asciiMatches = [];
-  const latinRegex = /Sony\s+a7\s*III/i;
-  for (const file of srcFiles) {
+  const targets = [...srcFiles, path.join(root, "DESIGN.md")];
+  const violations = [];
+  for (const file of targets) {
+    if (!fs.existsSync(file)) continue;
     const content = fs.readFileSync(file, "utf-8");
-    if (latinRegex.test(content)) {
-      asciiMatches.push(path.relative(root, file));
+    const m = content.match(BANNED_GEAR_SLOP_REGEX);
+    if (m) {
+      violations.push(`${path.relative(root, file)} ("${m[0]}")`);
     }
   }
   assert.strictEqual(
-    asciiMatches.length,
+    violations.length,
     0,
-    `Found ASCII 'Sony a7 III' in: ${asciiMatches.join(", ")}`
+    `Found banned camera/gear slop in: ${violations.join(", ")}`
   );
 });
 
-check("Sony camera spec invariant: strictly Greek lowercase 'α' (U+03B1) used across catalog", async () => {
-  const { galleryItems, siteProfile } = await import(path.join(root, "src/config/gallery.ts"));
-  assert.strictEqual(galleryItems.length, 45, "Catalog count must be 45");
+check("Catalog invariant: strictly 54 plates (18/18/18) with zero camera/lens hardware fields and no siteProfile.gear", () => {
+  assert.strictEqual(galleryItems.length, 54, "Catalog count must be 54");
+  const counts = { personal: 0, "tu-photo": 0, psctu: 0 };
   for (const item of galleryItems) {
+    counts[item.sectionId] = (counts[item.sectionId] || 0) + 1;
     assert.strictEqual(
       item.specs.camera,
-      "Sony α7 III",
-      `Item ${item.id} camera must strictly be 'Sony α7 III'`
+      undefined,
+      `Item ${item.id} must not define specs.camera`
     );
-    assert(
-      item.specs.camera.includes("\u03B1"),
-      `Item ${item.id} camera must contain Greek lowercase α (\\u03B1)`
+    assert.strictEqual(
+      item.specs.lens,
+      undefined,
+      `Item ${item.id} must not define specs.lens`
     );
   }
-  assert.strictEqual(siteProfile.gear.system, "Sony α7 III");
-  assert(siteProfile.gear.system.includes("\u03B1"));
+  assert.strictEqual(counts.personal, 18, "personal must have 18 plates");
+  assert.strictEqual(counts["tu-photo"], 18, "tu-photo must have 18 plates");
+  assert.strictEqual(counts.psctu, 18, "psctu must have 18 plates");
+  assert.strictEqual(siteProfile.gear, undefined, "siteProfile.gear must be undefined");
+});
+
+check("v3 Native <dialog>, Thai-First Typography & WebKit GPU safety invariants", () => {
+  const layoutCode = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf-8");
+  assert(
+    layoutCode.includes("Anuphan") &&
+      layoutCode.includes("Schibsted_Grotesk") &&
+      layoutCode.includes("Instrument_Serif") &&
+      !layoutCode.includes("Noto_Serif_Thai"),
+    "layout.tsx must load Thai-first editorial fonts"
+  );
+  assert(!/\bInter\b|\bNewsreader\b/.test(layoutCode), "layout.tsx must not load legacy Inter/Newsreader");
+
+  const cssCode = fs.readFileSync(path.join(root, "src/app/globals.css"), "utf-8");
+  assert(!cssCode.includes("mix-blend-mode"), "globals.css must have 0 mix-blend-mode");
+  assert(cssCode.includes("--t-duration-fast: 250ms") && cssCode.includes("--t-ease-smooth-out"), "globals.css must include transitions.dev motion tokens");
+
+  const cardCode = fs.readFileSync(path.join(root, "src/components/InteractivePrintCard.tsx"), "utf-8");
+  assert(cardCode.includes("rounded-none") && cardCode.includes("plate-edge"), "Plates must use 0px corners with .plate-edge");
+  assert(!/will-?change/i.test(cardCode), "Gallery plates must have 0 will-change");
+
+  const modalCode = fs.readFileSync(path.join(root, "src/components/PhotoModal.tsx"), "utf-8");
+  const drawerCode = fs.readFileSync(path.join(root, "src/components/AtelierDrawer.tsx"), "utf-8");
+  assert(modalCode.includes('closedby="any"') && drawerCode.includes('closedby="any"'), "Both modals must use native <dialog closedby='any'>");
+  assert(modalCode.includes('data-loupe-rail="true"') && modalCode.includes('data-loupe-sheet="true"') && modalCode.includes('data-loupe-scrubber="true"'), "PhotoModal must expose Split Rail, Mobile Sheet, and Tick Scrubber");
 });
 
 check("Thai name invariant: strictly 'จักริน ลิ้มป์อุดม' with 'ป์' across src/", () => {

@@ -1,0 +1,279 @@
+import { randomInt } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+
+export interface BoothSession {
+  code: string;
+  imageDataUrl: string;
+  boomerangFrames?: string[];
+  eventTitle: string;
+  eventDate: string;
+  addYoursUrl?: string;
+  createdAt: number;
+}
+
+const MAX_RING_SESSIONS = 60;
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const CACHE_DIR = "/tmp/chakarin-booth-cache";
+const RESOLVED_CACHE_DIR = path.resolve(CACHE_DIR);
+const VALID_CODE_REGEX = /^[a-z0-9]{4,8}$/;
+const VALID_CACHE_FILE_REGEX = /^[a-z0-9]{4,8}\.json$/;
+
+function getSessionFilePath(normalizedCode: string): string {
+  if (!VALID_CODE_REGEX.test(normalizedCode)) {
+    throw new Error("Invalid booth session code");
+  }
+  const resolved = path.resolve(RESOLVED_CACHE_DIR, `${normalizedCode}.json`);
+  if (!resolved.startsWith(`${RESOLVED_CACHE_DIR}${path.sep}`)) {
+    throw new Error("Invalid booth session path");
+  }
+  return resolved;
+}
+
+type RingStore = Map<string, BoothSession>;
+
+const globalWithRing = globalThis as typeof globalThis & {
+  __boothRingBuffer?: RingStore;
+};
+
+function getMemoryRing(): RingStore {
+  if (!globalWithRing.__boothRingBuffer) {
+    globalWithRing.__boothRingBuffer = new Map<string, BoothSession>();
+  }
+  return globalWithRing.__boothRingBuffer;
+}
+
+function ensureCacheDir(): boolean {
+  try {
+    if (!existsSync(CACHE_DIR)) {
+      mkdirSync(CACHE_DIR, { recursive: true });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getRedisConfig(): { url: string; token: string } | null {
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+  if (url && token) {
+    return { url: url.replace(/\/+$/, ""), token };
+  }
+  return null;
+}
+
+function pruneLocalStore(): void {
+  const ring = getMemoryRing();
+  const now = Date.now();
+
+  for (const [key, session] of ring.entries()) {
+    if (now - session.createdAt > SESSION_TTL_MS) {
+      ring.delete(key);
+      if (VALID_CODE_REGEX.test(key)) {
+        try {
+          unlinkSync(getSessionFilePath(key));
+        } catch {
+          // Ignore missing file
+        }
+      }
+    }
+  }
+
+  // Enforce bounded ring buffer size in memory
+  while (ring.size > MAX_RING_SESSIONS) {
+    const oldestKey = ring.keys().next().value;
+    if (!oldestKey) break;
+    ring.delete(oldestKey);
+    if (VALID_CODE_REGEX.test(oldestKey)) {
+      try {
+        unlinkSync(getSessionFilePath(oldestKey));
+      } catch {
+        // Ignore missing file
+      }
+    }
+  }
+
+  // Also prune /tmp cache directory if files accumulated across reloads
+  if (ensureCacheDir()) {
+    try {
+      const files = readdirSync(CACHE_DIR)
+        .filter((f) => VALID_CACHE_FILE_REGEX.test(f))
+        .map((f) => {
+          const full = path.resolve(RESOLVED_CACHE_DIR, f);
+          try {
+            const parsed = JSON.parse(readFileSync(full, "utf8")) as BoothSession;
+            return { file: f, full, createdAt: parsed.createdAt || 0 };
+          } catch {
+            return { file: f, full, createdAt: 0 };
+          }
+        });
+
+      const valid: typeof files = [];
+      for (const item of files) {
+        if (now - item.createdAt > SESSION_TTL_MS || item.createdAt === 0) {
+          try {
+            unlinkSync(item.full);
+          } catch {
+            // Ignore unlink errors
+          }
+        } else {
+          valid.push(item);
+        }
+      }
+
+      if (valid.length > MAX_RING_SESSIONS) {
+        valid.sort((a, b) => a.createdAt - b.createdAt);
+        const overflow = valid.length - MAX_RING_SESSIONS;
+        for (let i = 0; i < overflow; i++) {
+          try {
+            unlinkSync(valid[i].full);
+          } catch {
+            // Ignore unlink errors
+          }
+        }
+      }
+    } catch {
+      // Ignore /tmp prune failure
+    }
+  }
+}
+
+export function generateShortCode(length = 4): string {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  let code = "";
+  for (let i = 0; i < length; i++) {
+    code += alphabet[randomInt(alphabet.length)];
+  }
+  return code;
+}
+
+export async function saveBoothSession(session: BoothSession): Promise<void> {
+  const normalizedCode =
+    typeof session.code === "string" ? session.code.trim().toLowerCase() : "";
+  if (!VALID_CODE_REGEX.test(normalizedCode)) {
+    throw new Error("Invalid booth session code");
+  }
+
+  const entry: BoothSession = {
+    ...session,
+    code: normalizedCode,
+  };
+
+  // 1. Always cache in bounded local ring buffer (/tmp + memory)
+  const ring = getMemoryRing();
+  if (ring.has(normalizedCode)) {
+    ring.delete(normalizedCode);
+  }
+  ring.set(normalizedCode, entry);
+
+  if (ensureCacheDir()) {
+    const targetPath = getSessionFilePath(normalizedCode);
+    const tempPath = path.resolve(
+      RESOLVED_CACHE_DIR,
+      `.${normalizedCode}.${process.pid}.${randomInt(1_000_000)}.tmp`
+    );
+    try {
+      writeFileSync(tempPath, JSON.stringify(entry), "utf8");
+      renameSync(tempPath, targetPath);
+    } catch {
+      try {
+        unlinkSync(tempPath);
+      } catch {
+        // Ignore temp cleanup error
+      }
+      // /tmp fallback failure is non-fatal when memory ring succeeds
+    }
+  }
+  pruneLocalStore();
+
+  // 2. If Upstash Redis / Vercel KV is configured, persist with auto-expiring TTL
+  const redis = getRedisConfig();
+  if (redis) {
+    const ttlSeconds = Math.floor(SESSION_TTL_MS / 1000);
+    await fetch(`${redis.url}/set/${encodeURIComponent(`booth:${normalizedCode}`)}?EX=${ttlSeconds}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${redis.token}`,
+        "Content-Type": "text/plain",
+      },
+      body: JSON.stringify(entry),
+    }).catch(() => {
+      // Keep local ring fallback if remote KV transiently fails
+    });
+  }
+}
+
+export async function getBoothSession(code: string): Promise<BoothSession | null> {
+  const normalizedCode = typeof code === "string" ? code.trim().toLowerCase() : "";
+  if (!VALID_CODE_REGEX.test(normalizedCode)) {
+    return null;
+  }
+
+  const now = Date.now();
+  const ring = getMemoryRing();
+
+  const memHit = ring.get(normalizedCode);
+  if (memHit) {
+    if (now - memHit.createdAt <= SESSION_TTL_MS) {
+      return memHit;
+    }
+    ring.delete(normalizedCode);
+  }
+
+  // Check /tmp file cache on current node instance
+  const filePath = getSessionFilePath(normalizedCode);
+  if (existsSync(filePath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(filePath, "utf8")) as BoothSession;
+      if (now - parsed.createdAt <= SESSION_TTL_MS) {
+        ring.set(normalizedCode, parsed);
+        return parsed;
+      }
+      unlinkSync(filePath);
+    } catch {
+      // Ignore corrupt cache file
+    }
+  }
+
+  // Check optional Upstash Redis / Vercel KV
+  const redis = getRedisConfig();
+  if (redis) {
+    try {
+      const res = await fetch(
+        `${redis.url}/get/${encodeURIComponent(`booth:${normalizedCode}`)}`,
+        {
+          headers: { Authorization: `Bearer ${redis.token}` },
+          cache: "no-store",
+        }
+      );
+      if (res.ok) {
+        const payload = (await res.json()) as { result?: string | null };
+        if (payload.result) {
+          const parsed = JSON.parse(payload.result) as BoothSession;
+          ring.set(normalizedCode, parsed);
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore transient KV error
+    }
+  }
+
+  return null;
+}
+
+export function getRingBufferCount(): number {
+  pruneLocalStore();
+  return getMemoryRing().size;
+}

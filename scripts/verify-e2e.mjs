@@ -28,19 +28,52 @@ function test(name, fn) {
 // -----------------------------------------------------------------
 console.log("\n[Tier 1: System Invariants & Vercel / Domain Configuration]");
 
-test("Camera invariant: Greek α U+03B1 (Sony α7 III) strictly maintained", () => {
-  const galleryCode = fs.readFileSync(path.join(root, "src/config/gallery.ts"), "utf-8");
-  assert(galleryCode.includes("Sony α7 III"), "Must contain Sony α7 III with Greek alpha");
-  assert(!galleryCode.includes("Sony a7 III"), "Must NOT contain English letter 'a'");
-  
-  const cardCode = fs.readFileSync(path.join(root, "src/components/InteractivePrintCard.tsx"), "utf-8");
-  assert(cardCode.includes("Sony α7 III"), "Print cards must display camera invariant Sony α7 III");
+const BANNED_GEAR_SLOP_REGEX =
+  /Sony|α7|a7\s*III|FE\s*28-70|28-70mm|Full-Frame|24\.2\s*MP|Equipment\s*&\s*Specs|อุปกรณ์ถ่ายภาพ|อุปกรณ์และระบบกล้อง|ระบบกล้องหลัก|Camera System|ชุดเลนส์ประจำตัว|Optics|ข้อมูลกล้อง|ค่ากล้อง|Optical Telemetry/i;
 
-  const drawerCode = fs.readFileSync(path.join(root, "src/components/AtelierDrawer.tsx"), "utf-8");
-  assert(drawerCode.includes("Sony α7 III"), "AtelierDrawer must display camera invariant Sony α7 III");
+function walkSrcFiles(dir) {
+  let results = [];
+  const list = fs.readdirSync(dir);
+  for (const file of list) {
+    const full = path.join(dir, file);
+    const stat = fs.statSync(full);
+    if (stat.isDirectory()) {
+      if (!["node_modules", ".next", ".git"].includes(file)) {
+        results = results.concat(walkSrcFiles(full));
+      }
+    } else if (/\.(tsx?|css|mjs|json)$/.test(file)) {
+      results.push(full);
+    }
+  }
+  return results;
+}
 
-  const aboutCode = fs.readFileSync(path.join(root, "src/app/about/AboutClient.tsx"), "utf-8");
-  assert(aboutCode.includes("Sony α7 III"), "About page must display camera invariant Sony α7 III");
+test("Zero Camera/Gear Slop invariant: 0 camera brand, lens model, or equipment strings across src/ and DESIGN.md", () => {
+  const targets = [...walkSrcFiles(path.join(root, "src")), path.join(root, "DESIGN.md")];
+  const violations = [];
+  for (const file of targets) {
+    if (!fs.existsSync(file)) continue;
+    const content = fs.readFileSync(file, "utf-8");
+    const match = content.match(BANNED_GEAR_SLOP_REGEX);
+    if (match) {
+      violations.push(`${path.relative(root, file)} matched "${match[0]}"`);
+    }
+  }
+  assert.strictEqual(
+    violations.length,
+    0,
+    `Banned camera/gear slop strings found: ${violations.join("; ")}`
+  );
+});
+
+test("Thai-first v3 Typography: Anuphan, Schibsted_Grotesk, Instrument_Serif, JetBrains_Mono (0 Inter/Newsreader)", () => {
+  const layoutCode = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf-8");
+  assert(layoutCode.includes("Anuphan"), "layout.tsx must load Anuphan");
+  assert(layoutCode.includes("Schibsted_Grotesk"), "layout.tsx must load Schibsted_Grotesk");
+  assert(layoutCode.includes("Instrument_Serif"), "layout.tsx must load Instrument_Serif");
+  assert(layoutCode.includes("JetBrains_Mono"), "layout.tsx must load JetBrains_Mono");
+  assert(!/\bInter\b/.test(layoutCode), "layout.tsx must NOT load legacy Inter font");
+  assert(!/\bNewsreader\b/.test(layoutCode), "layout.tsx must NOT load legacy Newsreader font");
 });
 
 test("Thai Name invariant: 'จักริน ลิ้มป์อุดม' (with ป์) strictly maintained", () => {
@@ -88,8 +121,11 @@ test("Resume PDF generated and accessible in public directory", () => {
 
 test("Open Graph & Social Share Preview 16:9 Editorial Asset & Metadata Configuration", () => {
   assert(fs.existsSync(path.join(root, "public/og-image.png")), "public/og-image.png must exist");
-  assert(fs.existsSync(path.join(root, "src/app/opengraph-image.png")), "src/app/opengraph-image.png must exist");
-  assert(fs.existsSync(path.join(root, "src/app/twitter-image.png")), "src/app/twitter-image.png must exist");
+  assert(fs.existsSync(path.join(root, "public/og-pavilion.png")), "public/og-pavilion.png must exist");
+  assert(fs.existsSync(path.join(root, "public/og-sunbeam.png")), "public/og-sunbeam.png must exist");
+  assert(fs.existsSync(path.join(root, "public/og-crafts.png")), "public/og-crafts.png must exist");
+  assert(!fs.existsSync(path.join(root, "src/app/opengraph-image.png")), "src/app/opengraph-image.png must not override layout.tsx curated OG images");
+  assert(!fs.existsSync(path.join(root, "src/app/twitter-image.png")), "src/app/twitter-image.png must not override layout.tsx curated Twitter card image");
 
   const layoutCode = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf-8");
   assert(layoutCode.includes("og-image.png"), "layout.tsx must configure og-image.png");
@@ -125,48 +161,70 @@ test("2nd Toolbar (Lens selector) completely removed: Only ONE toolbar exists", 
 });
 
 // -----------------------------------------------------------------
-// Tier 3: Mobile Responsiveness, Scroll Morph & IG Mouse Capture
+// Tier 3: Native 120Hz Scroll, v3 Monochrome Chrome & IG Embeds
 // -----------------------------------------------------------------
-console.log("\n[Tier 3: Mobile Responsiveness, Scroll Morph & IG Mouse Capture]");
+console.log("\n[Tier 3: Native 120Hz Scroll, v3 Monochrome Chrome & IG Embeds]");
 
-test("SmoothScroll: Lenis touch interception disabled on mobile to prevent freezing", () => {
-  const scrollCode = fs.readFileSync(path.join(root, "src/components/SmoothScroll.tsx"), "utf-8");
-  assert(scrollCode.includes("isTouch"), "SmoothScroll must detect touch devices");
-  assert(scrollCode.includes("if (isTouch)"), "SmoothScroll must return un-intercepted children on touch devices");
-});
+test("Native 120Hz Scroll & WebKit GPU Safety: Zero Lenis/SmoothScroll, zero mix-blend-mode, zero will-change on plates", () => {
+  assert(!fs.existsSync(path.join(root, "src/components/SmoothScroll.tsx")), "Dead SmoothScroll.tsx must be deleted");
+  assert(!fs.existsSync(path.join(root, "src/components/MuseumCharacter.tsx")), "Dead MuseumCharacter.tsx must be deleted");
+  assert(!fs.existsSync(path.join(root, "src/components/ProjectDescriptionHeader.tsx")), "Dead ProjectDescriptionHeader.tsx must be deleted");
 
-test("TopNav: BrandMark morph uses native scroll listener with zero-calc formula", () => {
+  const layoutCode = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf-8");
+  assert(!layoutCode.includes("SmoothScroll"), "layout.tsx must not wrap children in SmoothScroll");
+  assert(!layoutCode.includes("lenis"), "layout.tsx must not load Lenis scroll hijack");
+
+  const cssCode = fs.readFileSync(path.join(root, "src/app/globals.css"), "utf-8");
+  assert(!cssCode.includes("mix-blend-mode"), "globals.css must have 0 mix-blend-mode declarations");
+
+  const cardCode = fs.readFileSync(path.join(root, "src/components/InteractivePrintCard.tsx"), "utf-8");
+  const bookCode = fs.readFileSync(path.join(root, "src/components/EditorialPhotobook.tsx"), "utf-8");
   const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
-  assert(navCode.includes("window.addEventListener(\"scroll\""), "TopNav must use passive window scroll listener");
-  assert(navCode.includes("brandMarkClearance"), "TopNav must define brandMarkClearance");
+  assert(!/will-?change/i.test(cardCode), "InteractivePrintCard must have 0 will-change declarations");
+  assert(!/will-?change/i.test(bookCode), "EditorialPhotobook must have 0 will-change declarations");
+  assert(!/will-?change/i.test(navCode), "TopNav must have 0 will-change declarations");
+  assert(!/mix-blend/i.test(cardCode) && !/mix-blend/i.test(bookCode), "Gallery components must have 0 mix-blend classes");
 });
 
-test("TopNav: Right controls never overflow on mobile viewports", () => {
+test("TopNav: Whisper-thin sticky monochrome header (48px/52px) with passive scroll listener and zero JS layout math", () => {
   const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
-  assert(navCode.includes("isMobile"), "TopNav must detect mobile viewport");
+  assert(navCode.includes('window.addEventListener("scroll"'), "TopNav must use passive window scroll listener");
+  assert(navCode.includes("h-12 md:h-[52px]"), "TopNav must maintain whisper-thin 48px/52px header bar");
+  assert(!navCode.includes("brandMarkClearance"), "TopNav must not use legacy absolute-position clearance math");
+  assert(!navCode.includes("progressive-blur-header"), "TopNav must not use legacy progressive-blur-header");
 });
 
-test("TopNav: Desktop Tab Bar overlap bug fixed (dynamic transform & 360px clearance)", () => {
+test("TopNav: Clean single-mode masonry & transitions.dev sliding tabs", () => {
   const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
-  assert(navCode.includes("brandMarkClearance = isDesktop ? 360"), "TopNav must use 360px clearance for desktop");
-  assert(navCode.includes("translate3d(-${factor * 50}%, 0, 0)"), "TopNav must dynamically zero out transform on desktop when docked");
+  assert(navCode.includes("t-tabs") && navCode.includes("SlidingSegmentedControl"), "TopNav must use transitions.dev sliding tabs");
 });
 
-test("Mobile Header Simplification: Mobile header has Menu button, hides Dark Mode & TH|EN toggles", () => {
+test("TopNav: Mobile utility pill (>=40px tap targets) + sticky mobile category strip", () => {
   const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
-  assert(navCode.includes("hidden md:flex"), "TopNav theme and lang toggles must be hidden on mobile");
-  assert(navCode.includes("onOpenAbout"), "TopNav must trigger onOpenAbout on hamburger button");
+  assert(navCode.includes("min-w-[40px] min-h-[40px]"), "Mobile utility buttons must meet >=40px tap targets");
+  assert(navCode.includes("data-mobile-section-tab"), "Mobile header must include razor-thin horizontal category strip");
 });
 
-test("Desktop Navigation Integrity: TopNav preserves horizontal tabs, theme, language, and about controls", () => {
+test("Mobile Header Simplification: Mobile header has Menu button and hides desktop segmented controls", () => {
   const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
-  assert(navCode.includes("toggleTheme"), "TopNav must include toggleTheme on desktop");
-  assert(navCode.includes("setLang"), "TopNav must include setLang on desktop");
+  assert(navCode.includes("hidden md:flex"), "Desktop controls must be hidden on mobile viewports");
+  assert(navCode.includes("onOpenAbout"), "TopNav must trigger onOpenAbout on menu button");
 });
 
-test("Instagram Embed: Embed is interactive and swipeable without blocking overlay", () => {
+test("Desktop Navigation Integrity: TopNav preserves horizontal tabs and about control", () => {
+  const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
+  assert(navCode.includes("onOpenAbout"), "TopNav must wire onOpenAbout");
+});
+
+test("Instagram Embed: Embed is interactive without blocking overlay and both curated embeds exist in Monograph", () => {
   const igCode = fs.readFileSync(path.join(root, "src/components/InstagramEmbed.tsx"), "utf-8");
   assert(!igCode.includes("pointer-events-none"), "InstagramEmbed must not disable pointer events on iframe");
+
+  const bookCode = fs.readFileSync(path.join(root, "src/components/EditorialPhotobook.tsx"), "utf-8");
+  assert(bookCode.includes("DeooobFH8Nc"), "EditorialPhotobook must render Oct 6 official IG embed DeooobFH8Nc");
+  assert(bookCode.includes("ครบรอบ 50 ปี 6 ตุลา"), "EditorialPhotobook must label Oct 6 IG embed as ครบรอบ 50 ปี 6 ตุลา");
+  assert(!bookCode.includes("Commemoration"), "EditorialPhotobook must NOT include 'Commemoration'");
+  assert(bookCode.includes("DcbOhDcmWNE"), "EditorialPhotobook must render TU Orientation official IG embed DcbOhDcmWNE");
 });
 
 // -----------------------------------------------------------------
@@ -174,33 +232,22 @@ test("Instagram Embed: Embed is interactive and swipeable without blocking overl
 // -----------------------------------------------------------------
 console.log("\n[Tier 4: AtelierDrawer & Gallery Invariants]");
 
-test("AtelierDrawer: Desktop wheel scroll fixed with Lenis prevent attributes", () => {
+test("AtelierDrawer: Native <dialog> with closedby='any', coordinate fallback, overscroll containment, zero body lock", () => {
   const drawerCode = fs.readFileSync(path.join(root, "src/components/AtelierDrawer.tsx"), "utf-8");
-  assert(drawerCode.includes("data-lenis-prevent=\"true\""), "AtelierDrawer must contain data-lenis-prevent attribute");
-  assert(drawerCode.includes("data-lenis-prevent-wheel=\"true\""), "AtelierDrawer must contain data-lenis-prevent-wheel attribute");
-  assert(drawerCode.includes("stopPropagation"), "AtelierDrawer must stop wheel propagation to window");
+  assert(drawerCode.includes("<dialog"), "AtelierDrawer must use native <dialog>");
+  assert(drawerCode.includes('closedby="any"'), "AtelierDrawer must specify closedby='any'");
+  assert(drawerCode.includes('"closedBy" in HTMLDialogElement.prototype'), "AtelierDrawer must provide coordinate fallback when closedBy is unsupported");
+  assert(drawerCode.includes('overscrollBehavior: "contain"'), "AtelierDrawer must contain overscroll cleanly");
+  assert(drawerCode.includes("stopPropagation"), "AtelierDrawer must stop wheel propagation");
+  assert(!drawerCode.includes('role="dialog"'), "Native <dialog> must NOT add redundant role='dialog'");
+  assert(!drawerCode.includes("aria-modal"), "Native <dialog>.showModal() must NOT add redundant aria-modal");
+  assert(!drawerCode.includes("document.body.style.overflow"), "Native <dialog> must NOT lock document.body.style.overflow");
 });
 
-test("AtelierDrawer: Navigation block removed; Resume placed under Get in Touch", () => {
+test("AtelierDrawer: Navigation block removed; Resume wired; zero equipment slop", () => {
   const drawerCode = fs.readFileSync(path.join(root, "src/components/AtelierDrawer.tsx"), "utf-8");
-  // Category / Series Filter
-  assert(drawerCode.includes("ALL ARCHIVE"), "AtelierDrawer must include ALL ARCHIVE");
-  assert(drawerCode.includes("PERSONAL PROJECTS"), "AtelierDrawer must include PERSONAL PROJECTS");
-  assert(drawerCode.includes("TU PHOTO"), "AtelierDrawer must include TU PHOTO");
-  assert(drawerCode.includes("PSC.TU"), "AtelierDrawer must include PSC.TU");
-
-  // Top Navigation section must NOT exist
-  assert(!drawerCode.includes("[NAVIGATION]"), "AtelierDrawer top navigation block must be removed per user request");
-  assert(!drawerCode.includes("[เมนูนำทาง]"), "AtelierDrawer top navigation block must be removed per user request");
-
-  // Resume must be linked under Get in Touch
-  assert(drawerCode.includes("href=\"/resume.pdf\""), "AtelierDrawer must link to resume under contact channels");
-  assert(drawerCode.includes("Resume"), "AtelierDrawer must label resume as Resume");
-
-  // Narrative Story & Invariants
-  assert(drawerCode.includes("Hello"), "AtelierDrawer must include prominent Hello heading");
-  assert(drawerCode.includes("จักริน ลิ้มป์อุดม"), "AtelierDrawer must display Thai name invariant จักริน ลิ้มป์อุดม");
-  assert(drawerCode.includes("Sony α7 III"), "AtelierDrawer must include Sony α7 III gear specs");
+  assert(drawerCode.includes("/resume.pdf"), "AtelierDrawer must link to /resume.pdf");
+  assert(!drawerCode.includes("Sony α7 III"), "AtelierDrawer must have zero camera gear slop");
 });
 
 test("October 6 Series: Strictly ครบรอบ 50 ปี 6 ตุลา without 'Commemoration'", () => {
@@ -249,17 +296,18 @@ test("Clean SiteFooter: 3-column layout without counts, without gear column, wit
   assert(!footerCode.includes("ช่างภาพอิสระในกรุงเทพฯ · บันทึกภาพสารคดีและสตรีท"), "SiteFooter header must not have extra tagline");
 });
 
-test("Dedicated /about Route: Standalone editorial page with bio, gear, contacts, and SiteFooter", () => {
+test("Dedicated /about Route: Standalone editorial page with bio, sharp 0px portrait, contacts, zero gear slop, and SiteFooter", () => {
   assert(fs.existsSync(path.join(root, "src/app/about/page.tsx")), "src/app/about/page.tsx must exist");
   assert(fs.existsSync(path.join(root, "src/app/about/AboutClient.tsx")), "src/app/about/AboutClient.tsx must exist");
 
   const aboutClientCode = fs.readFileSync(path.join(root, "src/app/about/AboutClient.tsx"), "utf-8");
   assert(aboutClientCode.includes("Back to Gallery") || aboutClientCode.includes("กลับสู่แกลเลอรี"), "About must contain back button to gallery");
-  assert(aboutClientCode.includes("Hello"), "About must feature prominent Hello title");
+  assert(aboutClientCode.includes("Chakarin Limudom") && !aboutClientCode.includes(">Hello!<"), "About must display Monograph identity Chakarin Limudom without legacy italic Hello!");
   assert(aboutClientCode.includes("จักริน ลิ้มป์อุดม"), "About must display Thai name จักริน ลิ้มป์อุดม");
   assert(aboutClientCode.includes("Photographer based in Bangkok"), "About must display tagline");
-  assert(aboutClientCode.includes("Sony α7 III"), "About must maintain Sony α7 III camera invariant");
-  assert(aboutClientCode.includes("contact.chakarin@gmail.com"), "About must have direct inquiries contact");
+  assert(aboutClientCode.includes("hello@chakarin.pics") && aboutClientCode.includes("getContactEmail()"), "About must document direct inquiries channel with runtime obfuscation");
+  assert(aboutClientCode.includes("rounded-none") && aboutClientCode.includes("plate-edge"), "About portrait must use sharp 0px corners with .plate-edge");
+  assert(!BANNED_GEAR_SLOP_REGEX.test(aboutClientCode), "About page must contain zero camera/gear slop");
   assert(aboutClientCode.includes("<SiteFooter"), "About must render SiteFooter");
   assert(aboutClientCode.includes("/profile.jpg"), "About must display portrait profile image");
 });
@@ -337,15 +385,15 @@ function getJpgDimensions(filePath) {
   return null;
 }
 
-test("Gallery Asset Catalog: Total count is strictly 45 (15 Personal, 15 Event, 15 Various)", () => {
-  assert.strictEqual(galleryItems.length, 45, "Gallery items count must be exactly 45");
+test("Gallery Asset Catalog: Total count is strictly 54 (18 Personal, 18 Event, 18 Various)", () => {
+  assert.strictEqual(galleryItems.length, 54, "Gallery items count must be exactly 54");
   const counts = { personal: 0, "tu-photo": 0, psctu: 0 };
   for (const item of galleryItems) {
     counts[item.sectionId] = (counts[item.sectionId] || 0) + 1;
   }
-  assert.strictEqual(counts.personal, 15, "Personal projects must contain exactly 15 photos");
-  assert.strictEqual(counts["tu-photo"], 15, "TU Photo must contain exactly 15 photos");
-  assert.strictEqual(counts.psctu, 15, "PSC.TU must contain exactly 15 photos");
+  assert.strictEqual(counts.personal, 18, "Personal projects must contain exactly 18 photos");
+  assert.strictEqual(counts["tu-photo"], 18, "TU Photo must contain exactly 18 photos");
+  assert.strictEqual(counts.psctu, 18, "PSC.TU must contain exactly 18 photos");
 });
 
 test("Gallery Asset Catalog: Every item points to an existing file in public/photos/", () => {
@@ -378,24 +426,20 @@ test("Gallery Geometry: True JPEG dimensions and aspect ratio strictly match con
   }
 });
 
-test("Gallery EXIF Authenticity: Strictly authentic Sony α7 III, lens, aperture, shutter, ISO, and year 2026", () => {
+test("Gallery Exposure & Metadata Authenticity: Valid aperture, shutter, ISO, location, year 2026, and zero camera/lens fields", () => {
   for (const item of galleryItems) {
-    assert.strictEqual(item.specs.camera, "Sony α7 III", `Camera invariant violated on ${item.id}`);
-    assert(
-      item.specs.lens.startsWith("FE 28-70mm") ||
-      item.specs.lens.includes("35mm") ||
-      item.specs.lens.includes("55mm"),
-      `Lens invariant violated on ${item.id}: ${item.specs.lens}`
-    );
+    assert.strictEqual(item.specs.camera, undefined, `Camera field must be omitted on ${item.id}`);
+    assert.strictEqual(item.specs.lens, undefined, `Lens field must be omitted on ${item.id}`);
     assert(/^f\/\d+(\.\d+)?$/.test(item.specs.aperture), `Aperture format invalid on ${item.id}: ${item.specs.aperture}`);
     assert(item.specs.shutter.endsWith("s"), `Shutter format invalid on ${item.id}: ${item.specs.shutter}`);
     assert(typeof item.specs.iso === "number" && item.specs.iso > 0, `ISO must be positive number on ${item.id}`);
     assert(item.specs.location && item.specs.location.length > 5, `Location empty or invalid on ${item.id}`);
     assert.strictEqual(item.specs.year, 2026, `Year must be 2026 on ${item.id}`);
   }
+  assert.strictEqual(siteProfile.gear, undefined, "siteProfile.gear must be removed per Zero Camera/Gear Slop invariant");
 });
 
-test("Gallery Bilingual Metadata: Non-empty title, titleTh, subtitle, series, and category for all 45 items", () => {
+test("Gallery Bilingual Metadata: Non-empty title, titleTh, subtitle, series, and category for all 54 items", () => {
   for (const item of galleryItems) {
     assert(item.title && item.title.trim().length > 0, `Missing title on ${item.id}`);
     assert(item.titleTh && item.titleTh.trim().length > 0, `Missing Thai title on ${item.id}`);

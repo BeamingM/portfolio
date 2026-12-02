@@ -9,8 +9,8 @@ console.log("CHALLENGER 2 EMPIRICAL STRESS TEST SUITE");
 console.log("UI Boundaries, Event Listeners, Batching, Invariants & Benchmarks");
 console.log("==================================================================\n");
 
-// Dynamic import of gallery items
-const { galleryItems } = await import(path.join(root, "src/config/gallery.ts"));
+// Dynamic import of gallery items & profile
+const { galleryItems, siteProfile } = await import(path.join(root, "src/config/gallery.ts"));
 
 let totalTests = 0;
 let passedTests = 0;
@@ -34,64 +34,64 @@ function runTest(suite, name, fn) {
 // =====================================================================
 console.log("--- Suite 1: Modal Index Boundary & Wrap-around Logic ---");
 
-runTest("Modal Boundaries", "Wrap-around logic: 0 -> prev -> 44 on full 45-photo catalog", () => {
+runTest("Modal Boundaries", "Wrap-around logic: 0 -> prev -> 53 on full 54-photo catalog", () => {
   const total = galleryItems.length;
-  assert.strictEqual(total, 45, "Total gallery items must be 45");
+  assert.strictEqual(total, 54, "Total gallery items must be 54");
 
   // Replicate exact logic from src/app/page.tsx handleModalPrev
   const curIdx = 0;
   const prevIdx = (curIdx - 1 + total) % total;
-  assert.strictEqual(prevIdx, 44, "At index 0, prev must wrap to index 44");
+  assert.strictEqual(prevIdx, 53, "At index 0, prev must wrap to index 53");
   
   const prevPhoto = galleryItems[prevIdx];
-  assert(prevPhoto !== undefined, "Wrapped photo at index 44 must not be undefined");
-  assert.strictEqual(prevPhoto.id, galleryItems[44].id, "Target photo must be item 44");
+  assert(prevPhoto !== undefined, "Wrapped photo at index 53 must not be undefined");
+  assert.strictEqual(prevPhoto.id, galleryItems[53].id, "Target photo must be item 53");
 });
 
-runTest("Modal Boundaries", "Wrap-around logic: 44 -> next -> 0 on full 45-photo catalog", () => {
+runTest("Modal Boundaries", "Wrap-around logic: 53 -> next -> 0 on full 54-photo catalog", () => {
   const total = galleryItems.length;
   // Replicate exact logic from src/app/page.tsx handleModalNext
-  const curIdx = 44;
+  const curIdx = 53;
   const nextIdx = (curIdx + 1) % total;
-  assert.strictEqual(nextIdx, 0, "At index 44, next must wrap to index 0");
+  assert.strictEqual(nextIdx, 0, "At index 53, next must wrap to index 0");
   
   const nextPhoto = galleryItems[nextIdx];
   assert(nextPhoto !== undefined, "Wrapped photo at index 0 must not be undefined");
   assert.strictEqual(nextPhoto.id, galleryItems[0].id, "Target photo must be item 0");
 });
 
-runTest("Modal Boundaries", "Full bi-directional wrap-around cycle across all 45 items", () => {
+runTest("Modal Boundaries", "Full bi-directional wrap-around cycle across all 54 items", () => {
   const total = galleryItems.length;
 
-  // Forward cycle starting from 0, 45 steps must return to 0
+  // Forward cycle starting from 0, 54 steps must return to 0
   let forwardIdx = 0;
   for (let step = 0; step < total; step++) {
     forwardIdx = (forwardIdx + 1) % total;
   }
-  assert.strictEqual(forwardIdx, 0, "45 next operations from 0 must return to 0");
+  assert.strictEqual(forwardIdx, 0, "54 next operations from 0 must return to 0");
 
-  // Backward cycle starting from 0, 45 steps must return to 0
+  // Backward cycle starting from 0, 54 steps must return to 0
   let backwardIdx = 0;
   for (let step = 0; step < total; step++) {
     backwardIdx = (backwardIdx - 1 + total) % total;
   }
-  assert.strictEqual(backwardIdx, 0, "45 prev operations from 0 must return to 0");
+  assert.strictEqual(backwardIdx, 0, "54 prev operations from 0 must return to 0");
 });
 
-runTest("Modal Boundaries", "Sub-section boundaries wrap cleanly (15 items per section)", () => {
+runTest("Modal Boundaries", "Sub-section boundaries wrap cleanly (18 items per section)", () => {
   const sections = ["personal", "tu-photo", "psctu"];
   for (const s of sections) {
     const subset = galleryItems.filter((p) => p.sectionId === s);
-    assert.strictEqual(subset.length, 15, `Section ${s} must have 15 items`);
+    assert.strictEqual(subset.length, 18, `Section ${s} must have 18 items`);
 
-    // 0 -> prev -> 14
+    // 0 -> prev -> 17
     const prevIdx = (0 - 1 + subset.length) % subset.length;
-    assert.strictEqual(prevIdx, 14, `Section ${s} at 0 -> prev must wrap to 14`);
+    assert.strictEqual(prevIdx, 17, `Section ${s} at 0 -> prev must wrap to 17`);
     assert(subset[prevIdx] !== undefined);
 
-    // 14 -> next -> 0
-    const nextIdx = (14 + 1) % subset.length;
-    assert.strictEqual(nextIdx, 0, `Section ${s} at 14 -> next must wrap to 0`);
+    // 17 -> next -> 0
+    const nextIdx = (17 + 1) % subset.length;
+    assert.strictEqual(nextIdx, 0, `Section ${s} at 17 -> next must wrap to 0`);
     assert(subset[nextIdx] !== undefined);
   }
 });
@@ -113,13 +113,13 @@ runTest("Modal Boundaries", "PhotoModal computedIndex & computedTotal calculatio
     return found >= 0 ? found + 1 : 1;
   }
 
-  // 1-based index passed from page.tsx: idx 0 + 1 = 1, idx 44 + 1 = 45
+  // 1-based index passed from page.tsx: idx 0 + 1 = 1, idx 53 + 1 = 54
   assert.strictEqual(computeIndex(1, galleryItems[0], total), 1, "First item index is 1");
-  assert.strictEqual(computeIndex(45, galleryItems[44], total), 45, "Last item index is 45");
+  assert.strictEqual(computeIndex(54, galleryItems[53], total), 54, "Last item index is 54");
 
   // Robustness fallback tests
   assert.strictEqual(computeIndex(0, galleryItems[0], total), 1, "0 must fallback to 1");
-  assert.strictEqual(computeIndex(undefined, galleryItems[44], total), 45, "undefined index must fallback to findIndex + 1 = 45");
+  assert.strictEqual(computeIndex(undefined, galleryItems[53], total), 54, "undefined index must fallback to findIndex + 1 = 54");
   assert.strictEqual(computeIndex(undefined, galleryItems[0], total), 1, "undefined index must fallback to findIndex + 1 = 1");
   assert.strictEqual(computeIndex(999, galleryItems[10], total), 11, "Out-of-range index must fallback to findIndex + 1");
 });
@@ -137,15 +137,15 @@ runTest("Modal Boundaries", "PhotoModal adjacent image prefetching wrapping indi
     };
   }
 
-  // Boundary 0: prev is 44, next is 1
+  // Boundary 0: prev is 53, next is 1
   const adj0 = getAdjacent(0);
-  assert.strictEqual(adj0.prev.id, galleryItems[44].id);
+  assert.strictEqual(adj0.prev.id, galleryItems[53].id);
   assert.strictEqual(adj0.next.id, galleryItems[1].id);
 
-  // Boundary 44: prev is 43, next is 0
-  const adj44 = getAdjacent(44);
-  assert.strictEqual(adj44.prev.id, galleryItems[43].id);
-  assert.strictEqual(adj44.next.id, galleryItems[0].id);
+  // Boundary 53: prev is 52, next is 0
+  const adj53 = getAdjacent(53);
+  assert.strictEqual(adj53.prev.id, galleryItems[52].id);
+  assert.strictEqual(adj53.next.id, galleryItems[0].id);
 });
 
 // =====================================================================
@@ -303,21 +303,21 @@ function getOrderedPhotos(items, activeSection) {
   return bresenhamInterleave(landscapes, portraits);
 }
 
-runTest("Batch Pagination", "Batch slicing covers exactly 45 items in 4 batches (12, 24, 36, 45)", () => {
+runTest("Batch Pagination", "Batch slicing covers exactly 54 items in 5 batches (12, 24, 36, 48, 54)", () => {
   const BATCH_SIZE = 12;
   const ordered = getOrderedPhotos(galleryItems, "all");
-  assert.strictEqual(ordered.length, 45, "Ordered catalog must contain exactly 45 items");
+  assert.strictEqual(ordered.length, 54, "Ordered catalog must contain exactly 54 items");
 
   // Batch progression simulation as intersection observer fires
   let visibleCount = BATCH_SIZE;
   const steps = [];
 
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const sliced = ordered.slice(0, visibleCount);
     steps.push({ step: i + 1, visibleCount, itemsCount: sliced.length });
-    
+
     // Increment visible count as in EditorialPhotobook.tsx
-    if (i < 3) {
+    if (i < 4) {
       visibleCount = Math.min(visibleCount + BATCH_SIZE, ordered.length);
     }
   }
@@ -325,56 +325,57 @@ runTest("Batch Pagination", "Batch slicing covers exactly 45 items in 4 batches 
   assert.strictEqual(steps[0].itemsCount, 12, "Batch 1 must contain exactly 12 items");
   assert.strictEqual(steps[1].itemsCount, 24, "Batch 2 must contain exactly 24 items");
   assert.strictEqual(steps[2].itemsCount, 36, "Batch 3 must contain exactly 36 items");
-  assert.strictEqual(steps[3].itemsCount, 45, "Batch 4 must contain exactly 45 items");
+  assert.strictEqual(steps[3].itemsCount, 48, "Batch 4 must contain exactly 48 items");
+  assert.strictEqual(steps[4].itemsCount, 54, "Batch 5 must contain exactly 54 items");
 
-  // Subsequent trigger should not exceed 45
+  // Subsequent trigger should not exceed 54
   visibleCount = Math.min(visibleCount + BATCH_SIZE, ordered.length);
-  assert.strictEqual(visibleCount, 45, "Visible count must not exceed 45 items");
-  assert.strictEqual(ordered.slice(0, visibleCount).length, 45, "Final batch contains all 45 items");
+  assert.strictEqual(visibleCount, 54, "Visible count must not exceed 54 items");
+  assert.strictEqual(ordered.slice(0, visibleCount).length, 54, "Final batch contains all 54 items");
 });
 
-runTest("Batch Pagination", "Bresenham interleave preserves all 45 unique items without duplicates or dropped items", () => {
+runTest("Batch Pagination", "Bresenham interleave preserves all 54 unique items without duplicates or dropped items", () => {
   const ordered = getOrderedPhotos(galleryItems, "all");
-  assert.strictEqual(ordered.length, 45, "Must return 45 items");
+  assert.strictEqual(ordered.length, 54, "Must return 54 items");
 
   const originalIds = new Set(galleryItems.map((p) => p.id));
   const orderedIds = new Set(ordered.map((p) => p.id));
 
-  assert.strictEqual(orderedIds.size, 45, "Must contain 45 unique IDs");
-  assert.strictEqual(originalIds.size, 45, "Original IDs must be 45");
+  assert.strictEqual(orderedIds.size, 54, "Must contain 54 unique IDs");
+  assert.strictEqual(originalIds.size, 54, "Original IDs must be 54");
 
   for (const id of originalIds) {
     assert(orderedIds.has(id), `Missing photo ID in ordered output: ${id}`);
   }
 });
 
-runTest("Batch Pagination", "Bresenham interleave edge cases (0/45, 45/0, extreme ratios)", () => {
-  const fakeLandscapes = Array.from({ length: 30 }, (_, i) => ({ id: `L-${i}`, orientation: "landscape", sectionId: "s" }));
-  const fakePortraits = Array.from({ length: 15 }, (_, i) => ({ id: `P-${i}`, orientation: "portrait", sectionId: "s" }));
+runTest("Batch Pagination", "Bresenham interleave edge cases (0/54, 54/0, extreme ratios)", () => {
+  const fakeLandscapes = Array.from({ length: 36 }, (_, i) => ({ id: `L-${i}`, orientation: "landscape", sectionId: "s" }));
+  const fakePortraits = Array.from({ length: 18 }, (_, i) => ({ id: `P-${i}`, orientation: "portrait", sectionId: "s" }));
 
-  // Test 30 landscapes + 15 portraits
+  // Test 36 landscapes + 18 portraits
   const res1 = bresenhamInterleave(fakeLandscapes, fakePortraits);
-  assert.strictEqual(res1.length, 45, "30+15 must yield 45 items");
-  assert.strictEqual(new Set(res1.map((p) => p.id)).size, 45, "All 45 items must be unique");
+  assert.strictEqual(res1.length, 54, "36+18 must yield 54 items");
+  assert.strictEqual(new Set(res1.map((p) => p.id)).size, 54, "All 54 items must be unique");
 
-  // Test 0 landscapes + 45 portraits
+  // Test 0 landscapes + 18 portraits
   const res2 = bresenhamInterleave([], fakePortraits);
-  assert.strictEqual(res2.length, 15);
+  assert.strictEqual(res2.length, 18);
 
-  // Test 45 landscapes + 0 portraits
+  // Test 36 landscapes + 0 portraits
   const res3 = bresenhamInterleave(fakeLandscapes, []);
-  assert.strictEqual(res3.length, 30);
+  assert.strictEqual(res3.length, 36);
 
   // Test empty
   const res4 = bresenhamInterleave([], []);
   assert.strictEqual(res4.length, 0);
 
-  // Test 1 vs 44
+  // Test 1 vs 53
   const oneL = [{ id: "L-0", orientation: "landscape", sectionId: "s" }];
-  const fortyFourP = Array.from({ length: 44 }, (_, i) => ({ id: `P-${i}`, orientation: "portrait", sectionId: "s" }));
-  const res5 = bresenhamInterleave(oneL, fortyFourP);
-  assert.strictEqual(res5.length, 45);
-  assert.strictEqual(new Set(res5.map((p) => p.id)).size, 45);
+  const fiftyThreeP = Array.from({ length: 53 }, (_, i) => ({ id: `P-${i}`, orientation: "portrait", sectionId: "s" }));
+  const res5 = bresenhamInterleave(oneL, fiftyThreeP);
+  assert.strictEqual(res5.length, 54);
+  assert.strictEqual(new Set(res5.map((p) => p.id)).size, 54);
 });
 
 // =====================================================================
@@ -382,7 +383,10 @@ runTest("Batch Pagination", "Bresenham interleave edge cases (0/45, 45/0, extrem
 // =====================================================================
 console.log("\n--- Suite 4: Brand Invariant & Forbidden Substring Scans ---");
 
-runTest("Forbidden Substrings", "0 occurrences of ASCII 'Sony a7 III' across src/", () => {
+const BANNED_GEAR_SLOP_REGEX =
+  /Sony|α7|a7\s*III|FE\s*28-70|28-70mm|Full-Frame|24\.2\s*MP|Equipment\s*&\s*Specs|อุปกรณ์ถ่ายภาพ|อุปกรณ์และระบบกล้อง|ระบบกล้องหลัก|Camera System|ชุดเลนส์ประจำตัว|Optics|ข้อมูลกล้อง|ค่ากล้อง|Optical Telemetry/gi;
+
+runTest("Forbidden Substrings", "0 occurrences of camera brand, lens model, or equipment slop across src/ and DESIGN.md", () => {
   function scanDir(dir) {
     let matches = [];
     const files = fs.readdirSync(dir);
@@ -393,9 +397,7 @@ runTest("Forbidden Substrings", "0 occurrences of ASCII 'Sony a7 III' across src
         matches = matches.concat(scanDir(full));
       } else if (f.endsWith(".ts") || f.endsWith(".tsx") || f.endsWith(".css") || f.endsWith(".json")) {
         const text = fs.readFileSync(full, "utf-8");
-        // Case insensitive match for 'sony a7'
-        const regex = /sony\s+a7\b/gi;
-        const found = text.match(regex);
+        const found = text.match(BANNED_GEAR_SLOP_REGEX);
         if (found) {
           matches.push({ file: path.relative(root, full), matches: found });
         }
@@ -405,24 +407,34 @@ runTest("Forbidden Substrings", "0 occurrences of ASCII 'Sony a7 III' across src
   }
 
   const badOccurrences = scanDir(path.join(root, "src"));
+  const designPath = path.join(root, "DESIGN.md");
+  if (fs.existsSync(designPath)) {
+    const designFound = fs.readFileSync(designPath, "utf-8").match(BANNED_GEAR_SLOP_REGEX);
+    if (designFound) {
+      badOccurrences.push({ file: "DESIGN.md", matches: designFound });
+    }
+  }
   assert.strictEqual(
     badOccurrences.length,
     0,
-    `Found ASCII 'Sony a7' in: ${JSON.stringify(badOccurrences)}`
+    `Found banned camera/gear slop in: ${JSON.stringify(badOccurrences)}`
   );
 });
 
-runTest("Forbidden Substrings", "Every camera spec in gallery.ts strictly uses Greek 'α' (Sony α7 III)", () => {
+runTest("Forbidden Substrings", "Zero camera/lens hardware fields in gallery.ts (all 54 items + siteProfile)", () => {
   for (const item of galleryItems) {
     assert.strictEqual(
       item.specs.camera,
-      "Sony α7 III",
-      `Item ${item.id} camera spec is '${item.specs.camera}', expected 'Sony α7 III'`
+      undefined,
+      `Item ${item.id} must not have specs.camera (found '${item.specs.camera}')`
     );
-    // Byte-level check for Greek small letter alpha (0xCE 0xB1 / U+03B1)
-    const buf = Buffer.from(item.specs.camera);
-    assert(buf.includes(Buffer.from([0xCE, 0xB1])), `Camera string must contain UTF-8 CE B1 for Greek alpha`);
+    assert.strictEqual(
+      item.specs.lens,
+      undefined,
+      `Item ${item.id} must not have specs.lens (found '${item.specs.lens}')`
+    );
   }
+  assert.strictEqual(siteProfile.gear, undefined, "siteProfile.gear must be omitted");
 });
 
 runTest("Forbidden Substrings", "0 occurrences of corrupted Thai names across src/", () => {
@@ -479,11 +491,17 @@ runTest("Forbidden Substrings", "0 occurrences of third-party club/committee cit
   const targetUiFiles = [
     "src/components/TopNav.tsx",
     "src/components/SiteFooter.tsx",
-    "src/components/ProjectDescriptionHeader.tsx",
     "src/components/AtelierDrawer.tsx",
+    "src/components/EditorialPhotobook.tsx",
+    "src/components/InteractivePrintCard.tsx",
     "src/context/LanguageContext.tsx",
     "src/app/page.tsx",
   ];
+
+  assert(
+    !fs.existsSync(path.join(root, "src/components/ProjectDescriptionHeader.tsx")),
+    "Orphaned v2 ProjectDescriptionHeader.tsx must be deleted"
+  );
 
   for (const relPath of targetUiFiles) {
     const fullPath = path.join(root, relPath);
@@ -497,19 +515,23 @@ runTest("Forbidden Substrings", "0 occurrences of third-party club/committee cit
   }
 });
 
-runTest("Forbidden Substrings", "Clean generic titles ('งานส่วนตัว', 'งานกิจกรรม', 'งานต่างๆ') strictly used in navigation", () => {
+runTest("Forbidden Substrings", "Unified category titles ('ภาพส่วนตัว', 'กิจกรรม มธ.', 'PSC.TU') strictly used in navigation", () => {
   const langPath = path.join(root, "src/context/LanguageContext.tsx");
   const langContent = fs.readFileSync(langPath, "utf-8");
 
-  assert(langContent.includes('navPersonal: { th: "งานส่วนตัว", en: "PERSONAL WORKS" }'));
-  assert(langContent.includes('navTuPhoto: { th: "งานกิจกรรม", en: "ACTIVITIES & EVENTS" }'));
-  assert(langContent.includes('navPscTu: { th: "งานต่างๆ", en: "VARIOUS PROJECTS" }'));
+  assert(langContent.includes('navPersonal: { th: "ภาพส่วนตัว", en: "PERSONAL PROJECTS" }'));
+  assert(langContent.includes('navTuPhoto: { th: "กิจกรรม มธ.", en: "TU PHOTO" }'));
+  assert(langContent.includes('navPscTu: { th: "PSC.TU", en: "PSC.TU" }'));
 
-  const footerPath = path.join(root, "src/components/SiteFooter.tsx");
-  const footerContent = fs.readFileSync(footerPath, "utf-8");
-  assert(footerContent.includes('"งานส่วนตัว" : "Personal Works"'));
-  assert(footerContent.includes('"งานกิจกรรม" : "Activities & Events"'));
-  assert(footerContent.includes('"งานต่างๆ" : "Various Projects"'));
+  const navContent = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
+  assert(navContent.includes('"ภาพส่วนตัว"') && navContent.includes('"Personal"'), "TopNav must use ภาพส่วนตัว / Personal");
+  assert(navContent.includes('"กิจกรรม มธ."') && navContent.includes('"TU Photo"'), "TopNav must use กิจกรรม มธ. / TU Photo");
+  assert(navContent.includes('"PSC.TU"'), "TopNav must use PSC.TU");
+
+  const footerContent = fs.readFileSync(path.join(root, "src/components/SiteFooter.tsx"), "utf-8");
+  assert(footerContent.includes('"ภาพส่วนตัว" : "Personal"'), "SiteFooter must use ภาพส่วนตัว / Personal");
+  assert(footerContent.includes('"กิจกรรม มธ." : "TU Photo"'), "SiteFooter must use กิจกรรม มธ. / TU Photo");
+  assert(footerContent.includes("PSC.TU"), "SiteFooter must use PSC.TU");
 });
 
 // =====================================================================

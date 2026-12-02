@@ -381,8 +381,8 @@
 <div class="border-t border-hairline-border pt-4 mt-6">
 <div class="flex flex-col gap-3">
 <!-- Direct Email Interaction -->
-<a class="w-full text-center py-2.5 bg-charcoal-black text-warm-canvas hover:bg-safety-orange font-label-md text-label-md tracking-wider transition-none" href="mailto:hello@chakarin.com">
-          hello@chakarin.com
+<a class="w-full text-center py-2.5 bg-charcoal-black text-warm-canvas hover:bg-safety-orange font-label-md text-label-md tracking-wider transition-none" href="mailto:hello@chakarin.pics">
+          hello@chakarin.pics
         </a>
 <div class="flex justify-between items-center text-graphite-muted font-label-sm text-label-sm px-1">
 <div class="flex items-center gap-2">
@@ -457,7 +457,7 @@
     const copyBtn = document.getElementById('copy-email-btn');
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
-        navigator.clipboard.writeText('hello@chakarin.com').then(() => {
+        navigator.clipboard.writeText('hello@chakarin.pics').then(() => {
           const originalText = copyBtn.textContent;
           copyBtn.textContent = '[COPIED]';
           copyBtn.classList.add('bg-safety-orange', 'text-white', 'border-safety-orange');
@@ -466,7 +466,7 @@
             copyBtn.classList.remove('bg-safety-orange', 'text-white', 'border-safety-orange');
           }, 1500);
         }).catch(() => {
-          copyBtn.textContent = '[HELLO@CHAKARIN.COM]';
+          copyBtn.textContent = '[HELLO@CHAKARIN.PICS]';
         });
       });
     }
