@@ -132,10 +132,7 @@ export default function AboutClient() {
                   จักริน ลิ้มป์อุดม
                 </h1>
                 <span className="font-sans text-sm text-[#595854]">
-                  Chakarin Limudom ·{" "}
-                  <span className="font-serif italic text-[17px]">
-                    BeamingMotion
-                  </span>
+                  Chakarin Limudom
                 </span>
               </div>
               <p className="font-sans text-xs sm:text-[13px] font-medium text-[#9E4F00]">
@@ -362,8 +359,8 @@ export default function AboutClient() {
               </div>
               <p className="font-sans text-[13px] text-[#595854] leading-[1.6] text-pretty">
                 {lang === "th"
-                  ? "ไฟล์ PDF · อัปเดต 2026"
-                  : "PDF · Updated 2026"}
+                  ? "ประวัติการศึกษาและบทบาทที่ผ่านมา"
+                  : "Curriculum vitae & selected roles."}
               </p>
             </div>
           </div>
