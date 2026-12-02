@@ -103,7 +103,7 @@ export default function AboutClient() {
             <div className="md:col-span-4 relative">
               <div className="relative aspect-[4/3] rounded-none overflow-hidden bg-[#EFEFE9] plate-edge">
                 <Image
-                  src="/profile.jpg"
+                  src="/photos/psctu-huahin-01.jpg"
                   alt="จักริน ลิ้มป์อุดม (Chakarin Limudom)"
                   fill
                   sizes="(max-width: 768px) 100vw, 320px"
@@ -362,8 +362,8 @@ export default function AboutClient() {
               </div>
               <p className="font-sans text-[13px] text-[#595854] leading-[1.6] text-pretty">
                 {lang === "th"
-                  ? "ประวัติและประสบการณ์ฉบับเต็ม"
-                  : "Full background and experience."}
+                  ? "ไฟล์ PDF · อัปเดต 2026"
+                  : "PDF · Updated 2026"}
               </p>
             </div>
           </div>
