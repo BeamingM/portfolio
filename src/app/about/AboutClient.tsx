@@ -101,7 +101,7 @@ export default function AboutClient() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             {/* Sharp 0px Archival Portrait with .plate-edge */}
             <div className="md:col-span-4 relative">
-              <div className="relative aspect-[4/3] rounded-none overflow-hidden bg-[#EFEFE9] plate-edge">
+              <div className="relative aspect-[2/3] rounded-none overflow-hidden bg-[#EFEFE9] plate-edge">
                 <Image
                   src="/photos/psctu-huahin-01.jpg"
                   alt="จักริน ลิ้มป์อุดม (Chakarin Limudom)"
