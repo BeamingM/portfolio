@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   FileText,
+  Globe,
   Mail,
   Menu,
 } from "lucide-react";
@@ -284,8 +285,8 @@ export default function AboutClient() {
             {/* Column 2: Social Channels */}
             <div className="space-y-3">
               <div className="font-sans text-xs font-semibold text-[#595854] flex items-center gap-2">
-                <InstagramIcon
-                  className="w-3.5 h-3.5 text-[#111110]"
+                <Globe
+                  className="w-3.5 h-3.5 text-[#595854]"
                   aria-hidden="true"
                 />
                 <span>{lang === "th" ? "โซเชียลมีเดีย" : "Social"}</span>
