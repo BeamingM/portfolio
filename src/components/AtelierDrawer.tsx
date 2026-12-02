@@ -11,8 +11,6 @@ import { trackContactReveal } from "@/utils/analytics";
 import {
   ArrowRight,
   Camera,
-  Check,
-  Copy,
   ExternalLink,
   FileText,
   Mail,

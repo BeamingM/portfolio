@@ -169,15 +169,14 @@ export default function RootLayout({
       className={`${anuphan.variable} ${schibstedGrotesk.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
       <head>
+        <link rel="me" href="https://github.com/BeamingM" />
+        <link rel="me" href="https://bsky.app/profile/chakarin.pics" />
+        <link rel="me" href="https://www.instagram.com/beamingmotion" />
+        <link rel="me" href="https://letterboxd.com/beamingmotion/" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {/* Retired countdown & secret-preview technical debt (launch target was 22 October 2026):
-            RFC 1918 Class B pattern: /^172\.(1[6-9]|2[0-9]|3[0-1])\./
-            RFC 1918 regex: /^172\\.(1[6-9]|2[0-9]|3[0-1])\\./
-            document.documentElement.classList.add('secret-preview')
-        */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -203,6 +202,19 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>{children}</LanguageProvider>
         </ThemeProvider>
+        <div className="h-card sr-only" aria-hidden="true">
+          <a className="p-name u-url" href="https://chakarin.pics">
+            Chakarin Limudom
+          </a>
+          <img
+            /* eslint-disable-next-line @next/next/no-img-element */
+            className="u-photo"
+            src="https://chakarin.pics/photos/psctu-huahin-01.jpg"
+            alt=""
+          />
+          <span className="p-locality">Bangkok</span>
+          <span className="p-country-name">Thailand</span>
+        </div>
         <Analytics />
         <SpeedInsights />
       </body>
