@@ -1,0 +1,56 @@
+name: Weekly Site Audit
+
+on:
+  schedule:
+    # Every Monday at 09:00 ICT (02:00 UTC)
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links-and-headers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check HTTP status & security headers
+        run: |
+          headers=$(curl -fsSI https://chakarin.pics)
+          echo "### Security Headers Audit" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          for h in strict-transport-security content-security-policy x-content-type-options x-frame-options; do
+            if echo "$headers" | grep -qi "^${h}:"; then
+              echo "- ✅ \`${h}\` present" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- ❌ \`${h}\` missing" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
+
+      - name: Check broken links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: '--verbose --no-progress --max-redirects 5 --timeout 20 --exclude "instagram\.com|linkedin\.com" https://chakarin.pics'
+          fail: true
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Lighthouse CI
+        id: lhci
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          urls: |
+            https://chakarin.pics
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+          runs: 1
+
+      - name: Summarize Lighthouse report
+        if: always()
+        run: |
+          echo "### Lighthouse Report" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo '${{ steps.lhci.outputs.links }}' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
