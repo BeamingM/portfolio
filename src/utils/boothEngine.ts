@@ -399,7 +399,7 @@ function renderCardToCanvas(
   ctx.stroke();
 
   const { serif, sans } = resolveFonts();
-  if (festival) drawFestivalFrame(ctx, festival, scale, sans);
+  if (festival) drawFestivalFrame(ctx, festival, scale, sans, serif);
   const title = (config.eventTitle || "Chakarin Studio").trim();
   const dateText = (config.eventDate || formatDefaultEventDate()).trim();
   const titleIsThai = hasThaiChars(title);
