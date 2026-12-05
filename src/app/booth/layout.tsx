@@ -10,8 +10,8 @@ export const metadata: Metadata = {
     statusBarStyle: "black",
   },
   icons: {
-    icon: "/brand/studio-booth-192.png",
-    apple: "/brand/studio-booth-180.png",
+    icon: "/icon.png",
+    apple: "/brand/studio-booth-pizza-180.png",
   },
   robots: {
     index: false,

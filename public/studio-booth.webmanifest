@@ -9,12 +9,12 @@
   "theme_color": "#191915",
   "icons": [
     {
-      "src": "/brand/studio-booth-192.png",
+      "src": "/brand/studio-booth-pizza-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/brand/studio-booth-512.png",
+      "src": "/brand/studio-booth-pizza-512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
