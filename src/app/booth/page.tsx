@@ -229,7 +229,10 @@ export default function BoothPage() {
     try {
       const res = await fetch("/api/booth", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Booth-Upload-Key": sessionStorage.getItem("booth-upload-key") ?? "",
+        },
         body: JSON.stringify(session),
       });
       if (!res.ok) return false;
@@ -278,7 +281,11 @@ export default function BoothPage() {
           setUploadStatusMap((prev) => ({ ...prev, [item.code]: "offline" }));
         }
       }
-      setPendingQueue(stillPending);
+      const attempted = new Set(pendingQueue.map((item) => item.code));
+      setPendingQueue((current) => [
+        ...stillPending,
+        ...current.filter((item) => !attempted.has(item.code)),
+      ]);
     } finally {
       isFlushingRef.current = false;
     }
@@ -466,7 +473,7 @@ export default function BoothPage() {
       }
       if (isStale()) return;
 
-      const code = generateClientCode(4);
+      const code = generateClientCode();
       const session: BoothSession = {
         code,
         imageDataUrl: rendered.dataUrl,
@@ -804,19 +811,21 @@ export default function BoothPage() {
           </div>
 
           <div className="flex max-w-xs flex-col items-center text-center sm:items-start sm:text-left">
-            <div className="rounded-lg bg-white p-3.5 shadow-sm">
-              <QrCodeSvg value={guestShareUrl} size={196} />
-            </div>
+            {activeUploadState === "uploaded" && (
+              <div className="rounded-lg bg-white p-3.5 shadow-sm">
+                <QrCodeSvg value={guestShareUrl} size={196} />
+              </div>
+            )}
 
             <div className="mt-4 space-y-1">
-              <p className="text-sm font-medium text-[#F7F7F5]">
-                {guestShareUrl.replace(/^https?:\/\//, "")}
-              </p>
+              {activeUploadState === "uploaded" && (
+                <p className="break-all text-sm font-medium text-[#F7F7F5]">ลิงก์รับรูปพร้อมแล้ว</p>
+              )}
               <p role="status" aria-live="polite" className="text-xs text-[#A39F96]">
-                {activeUploadState === "uploading" && "กำลังส่งภาพขึ้นเว็บ สแกนรอไว้ได้เลย"}
+                {activeUploadState === "uploading" && "กำลังส่งภาพขึ้นเว็บ…"}
                 {activeUploadState === "uploaded" && "สแกนคิวอาร์โค้ดเพื่อบันทึกลงมือถือ"}
                 {activeUploadState === "offline" &&
-                  "ไม่มีสัญญาณเน็ต ใช้ปุ่มส่งผ่าน AirDrop ด้านล่าง"}
+                  "ส่งรูปขึ้นเว็บไม่สำเร็จ บันทึกหรือแชร์รูปจากเครื่องนี้ได้"}
               </p>
               <span className="sr-only" role="status" aria-live="polite">
                 {shareFeedback ?? ""}

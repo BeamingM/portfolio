@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -24,8 +24,8 @@ const MAX_RING_SESSIONS = 60;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const CACHE_DIR = "/tmp/chakarin-booth-cache";
 const RESOLVED_CACHE_DIR = path.resolve(CACHE_DIR);
-const VALID_CODE_REGEX = /^[a-z0-9]{4,8}$/;
-const VALID_CACHE_FILE_REGEX = /^[a-z0-9]{4,8}\.json$/;
+const VALID_CODE_REGEX = /^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)$/;
+const VALID_CACHE_FILE_REGEX = /^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)\.json$/;
 
 function getSessionFilePath(normalizedCode: string): string {
   if (!VALID_CODE_REGEX.test(normalizedCode)) {
@@ -149,13 +149,28 @@ function pruneLocalStore(): void {
   }
 }
 
-export function generateShortCode(length = 4): string {
-  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-  let code = "";
-  for (let i = 0; i < length; i++) {
-    code += alphabet[randomInt(alphabet.length)];
+export function signBoothCode(code: string): string {
+  const secret = process.env.BOOTH_UPLOAD_KEY;
+  if (!secret) throw new Error("Missing booth upload key");
+  return code + createHmac("sha256", secret).update("guest:" + code).digest("hex").slice(0, 32);
+}
+
+function boothBlobUrl(code: string): URL | null {
+  const container = process.env.BOOTH_BLOB_CONTAINER_URL;
+  if (!container) return null;
+  const url = new URL(container);
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".blob.core.windows.net")) {
+    throw new Error("Invalid Booth Blob Storage endpoint");
   }
-  return code;
+  url.pathname = url.pathname.replace(/\/+$/, "") + "/" + code + ".json";
+  return url;
+}
+
+async function readBoothBlob(url: URL): Promise<BoothSession | null> {
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Booth Blob Storage read failed");
+  return (await response.json()) as BoothSession;
 }
 
 export async function saveBoothSession(session: BoothSession): Promise<void> {
@@ -169,6 +184,27 @@ export async function saveBoothSession(session: BoothSession): Promise<void> {
     ...session,
     code: normalizedCode,
   };
+
+  const blobUrl = boothBlobUrl(normalizedCode);
+  if (blobUrl) {
+    const body = JSON.stringify(entry);
+    const response = await fetch(blobUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "If-None-Match": "*",
+        "x-ms-blob-type": "BlockBlob",
+      },
+      body,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) return;
+    if (response.status === 412 || response.status === 409) {
+      const existing = await readBoothBlob(blobUrl);
+      if (existing && JSON.stringify(existing) === body) return;
+    }
+    throw new Error("Booth Blob Storage write failed");
+  }
 
   // 1. Always cache in bounded local ring buffer (/tmp + memory)
   const ring = getMemoryRing();
@@ -243,6 +279,18 @@ export async function getBoothSession(code: string): Promise<BoothSession | null
       unlinkSync(filePath);
     } catch {
       // Ignore corrupt cache file
+    }
+  }
+
+  if (normalizedCode.length === 64 && process.env.BOOTH_BLOB_CONTAINER_URL) {
+    const signed = signBoothCode(normalizedCode.slice(0, 32));
+    if (!timingSafeEqual(Buffer.from(signed), Buffer.from(normalizedCode))) return null;
+    const blobUrl = boothBlobUrl(normalizedCode);
+    if (blobUrl) {
+      const session = await readBoothBlob(blobUrl);
+      if (session && session.code === normalizedCode && now - session.createdAt <= SESSION_TTL_MS) {
+        return session;
+      }
     }
   }
 

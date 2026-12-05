@@ -10,7 +10,7 @@ export async function GET(
   const { code } = await context.params;
   const cleanCode = (code || "").trim().toLowerCase();
 
-  if (!/^[a-z0-9]{4,8}$/.test(cleanCode)) {
+  if (!/^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)$/.test(cleanCode)) {
     return NextResponse.json(
       { ok: false, pending: false, error: "Invalid code" },
       { status: 400 }
@@ -23,7 +23,7 @@ export async function GET(
       { ok: false, pending: true },
       {
         status: 404,
-        headers: { "Cache-Control": "no-store" },
+        headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive, noimageindex" },
       }
     );
   }
@@ -32,7 +32,7 @@ export async function GET(
     { ok: true, session },
     {
       status: 200,
-      headers: { "Cache-Control": "no-store" },
+      headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive, noimageindex" },
     }
   );
 }

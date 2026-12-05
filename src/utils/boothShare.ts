@@ -1,12 +1,9 @@
 import { renderBoomerangVideoBlob } from "@/utils/boothEngine";
 
-export function generateClientCode(length = 4): string {
-  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-  let code = "";
-  for (let i = 0; i < length; i++) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  }
-  return code;
+export function generateClientCode(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
 }
 
 export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {

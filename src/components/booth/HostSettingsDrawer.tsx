@@ -401,6 +401,19 @@ export default function HostSettingsDrawer({
             </label>
           </section>
 
+          {process.env.NEXT_PUBLIC_BOOTH_CLOUD === "1" && (
+            <label className="block space-y-2 border-t border-[#2A2A27] pt-5 text-sm text-[#D6D3CB]">
+              <span>รหัสผู้ดูแลสำหรับอัปโหลดรูป</span>
+              <input
+                type="password"
+                autoComplete="off"
+                defaultValue={typeof window === "undefined" ? "" : sessionStorage.getItem("booth-upload-key") ?? ""}
+                onChange={(event) => sessionStorage.setItem("booth-upload-key", event.target.value)}
+                className="w-full rounded border border-[#2A2A27] bg-transparent p-2"
+              />
+            </label>
+          )}
+
           {/* Recent Local Sessions */}
           <section className="space-y-3 border-t border-[#2A2A27] pt-5">
             <div className="flex items-center justify-between">

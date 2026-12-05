@@ -8,8 +8,7 @@ import {
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { ThemeProvider } from "@/context/ThemeContext";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import SiteTelemetry from "@/components/SiteTelemetry";
 
 const anuphan = Anuphan({
   variable: "--font-anuphan",
@@ -215,8 +214,7 @@ export default function RootLayout({
           <span className="p-locality">Bangkok</span>
           <span className="p-country-name">Thailand</span>
         </div>
-        <Analytics />
-        <SpeedInsights />
+        <SiteTelemetry />
       </body>
     </html>
   );
