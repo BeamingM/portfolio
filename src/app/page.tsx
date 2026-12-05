@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import HomeClient from "./HomeClient";
@@ -41,6 +42,6 @@ export async function generateMetadata({
 
 export default async function Page() {
   await connection();
-  const collageSeed = Math.floor(Math.random() * 0x100000000);
+  const collageSeed = randomInt(0x100000000);
   return <HomeClient collageSeed={collageSeed} />;
 }

@@ -206,8 +206,8 @@ export default function RootLayout({
           <a className="p-name u-url" href="https://chakarin.pics">
             Chakarin Limudom
           </a>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Keep the h-card photo URL literal for microformats consumers. */}
           <img
-            /* eslint-disable-next-line @next/next/no-img-element */
             className="u-photo"
             src="https://chakarin.pics/photos/psctu-huahin-01.jpg"
             alt=""

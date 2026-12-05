@@ -66,8 +66,8 @@ export async function GET(request: Request) {
             padding: "36px",
           }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders this element directly into the share image. */}
           <img
-            /* eslint-disable-next-line @next/next/no-img-element */
             src={imageUrl}
             alt=""
             style={{
