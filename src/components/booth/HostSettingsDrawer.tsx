@@ -7,6 +7,7 @@ import {
   FILTER_OPTIONS,
   LAYOUT_OPTIONS,
 } from "@/utils/boothEngine";
+import { FESTIVAL_FRAMES } from "@/utils/boothFestivals";
 import type { BoothSession } from "@/utils/boothStore";
 
 export interface CameraDeviceOption {
@@ -307,37 +308,64 @@ export default function HostSettingsDrawer({
             </div>
           </section>
 
+          <fieldset className="space-y-3 border-t border-[#2A2A27] pt-5">
+            <legend className="sr-only">กรอบเทศกาล</legend>
+            <h3 className="text-sm font-medium text-[#F7F7F5]" aria-hidden="true">กรอบเทศกาล</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {[{ id: undefined, label: "กรอบเดิม", paper: "#F7F7F5", accent: "#66625B", mark: "" }, ...FESTIVAL_FRAMES].map((frame) => (
+                <button
+                  key={frame.id ?? "default"}
+                  type="button"
+                  aria-pressed={config.festivalFrame === frame.id}
+                  onClick={() => onUpdateConfig({ festivalFrame: frame.id })}
+                  className="flex min-h-11 items-center gap-2 rounded border border-[#48463F] px-2 text-left text-sm text-[#F7F7F5] aria-pressed:border-[#F3E2C1] aria-pressed:bg-[#332F28]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid h-8 w-7 shrink-0 place-items-center border text-sm"
+                    style={{ background: frame.paper, color: frame.accent, borderColor: frame.accent }}
+                  >
+                    {frame.mark}
+                  </span>
+                  {frame.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           {/* Frame Paper & Timer */}
           <section className="space-y-3 border-t border-[#2A2A27] pt-5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-[#D6D3CB]">สีพื้นหลังกรอบรูป</span>
-              <div className="inline-flex rounded-md border border-[#2E2E2B] bg-[#141413] p-0.5">
-                <button
-                  type="button"
-                  aria-pressed={config.paperTheme === "paper"}
-                  onClick={() => onUpdateConfig({ paperTheme: "paper" })}
-                  className={`rounded px-2.5 py-1 text-xs transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96] ${
-                    config.paperTheme === "paper"
-                      ? "bg-[#F7F7F5] font-medium text-[#141413]"
-                      : "text-[#A39F96]"
-                  }`}
-                >
-                  กระดาษสว่าง
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={config.paperTheme === "darkroom"}
-                  onClick={() => onUpdateConfig({ paperTheme: "darkroom" })}
-                  className={`rounded px-2.5 py-1 text-xs transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96] ${
-                    config.paperTheme === "darkroom"
-                      ? "bg-[#F7F7F5] font-medium text-[#141413]"
-                      : "text-[#A39F96]"
-                  }`}
-                >
-                  ดำด้าน
-                </button>
+            {!config.festivalFrame && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[#D6D3CB]">สีพื้นหลังกรอบรูป</span>
+                <div className="inline-flex rounded-md border border-[#2E2E2B] bg-[#141413] p-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={config.paperTheme === "paper"}
+                    onClick={() => onUpdateConfig({ paperTheme: "paper" })}
+                    className={`rounded px-2.5 py-1 text-xs transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96] ${
+                      config.paperTheme === "paper"
+                        ? "bg-[#F7F7F5] font-medium text-[#141413]"
+                        : "text-[#A39F96]"
+                    }`}
+                  >
+                    กระดาษสว่าง
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={config.paperTheme === "darkroom"}
+                    onClick={() => onUpdateConfig({ paperTheme: "darkroom" })}
+                    className={`rounded px-2.5 py-1 text-xs transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96] ${
+                      config.paperTheme === "darkroom"
+                        ? "bg-[#F7F7F5] font-medium text-[#141413]"
+                        : "text-[#A39F96]"
+                    }`}
+                  >
+                    ดำด้าน
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="flex items-center justify-between">
               <span className="text-sm text-[#D6D3CB]">เวลานับถอยหลัง</span>

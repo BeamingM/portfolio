@@ -1,3 +1,5 @@
+import { drawFestivalFrame, FESTIVAL_FRAMES, type FestivalFrameId } from "./boothFestivals";
+
 export type BoothFilterId = "natural" | "warm" | "mono" | "flash";
 export type BoothLayoutId = "three-frames" | "two-frames" | "boomerang";
 export type PaperTheme = "paper" | "darkroom";
@@ -8,6 +10,7 @@ export interface BoothConfig {
   filter: BoothFilterId;
   layout: BoothLayoutId;
   paperTheme: PaperTheme;
+  festivalFrame?: FestivalFrameId;
   countdownSec: number;
   mirrorPreview: boolean;
   addYoursUrl: string;
@@ -344,12 +347,13 @@ function renderCardToCanvas(
   if (!ctx) return canvas;
 
   const isDark = config.paperTheme === "darkroom";
+  const festival = FESTIVAL_FRAMES.find((frame) => frame.id === config.festivalFrame);
   const bg = isDark ? "#141413" : "#F7F7F5";
   const ink = isDark ? "#F7F7F5" : "#161615";
   const muted = isDark ? "#9E9B93" : "#66625B";
   const hairline = isDark ? "#2A2A27" : "#DDD8CE";
 
-  ctx.fillStyle = bg;
+  ctx.fillStyle = festival?.paper ?? bg;
   ctx.fillRect(0, 0, width, height);
 
   const px = Math.round(84 * scale);
@@ -387,7 +391,7 @@ function renderCardToCanvas(
 
   // Editorial caption positioned directly below frames, keeping the bottom 360px clean
   const captionTop = Math.round(1474 * scale);
-  ctx.strokeStyle = hairline;
+  ctx.strokeStyle = festival?.accent ?? hairline;
   ctx.lineWidth = Math.max(1, Math.round(1.5 * scale));
   ctx.beginPath();
   ctx.moveTo(px, captionTop);
@@ -395,11 +399,12 @@ function renderCardToCanvas(
   ctx.stroke();
 
   const { serif, sans } = resolveFonts();
+  if (festival) drawFestivalFrame(ctx, festival, scale, sans);
   const title = (config.eventTitle || "Chakarin Studio").trim();
   const dateText = (config.eventDate || formatDefaultEventDate()).trim();
   const titleIsThai = hasThaiChars(title);
 
-  ctx.fillStyle = ink;
+  ctx.fillStyle = festival?.ink ?? ink;
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   ctx.font = titleIsThai
@@ -407,7 +412,7 @@ function renderCardToCanvas(
     : `italic 400 ${Math.round(34 * scale)}px ${serif}`;
   ctx.fillText(title, px, captionTop + Math.round(22 * scale), frameW * 0.68);
 
-  ctx.fillStyle = muted;
+  ctx.fillStyle = festival?.ink ?? muted;
   ctx.font = `400 ${Math.round(21 * scale)}px ${sans}`;
   ctx.fillText(dateText, px, captionTop + Math.round(68 * scale), frameW * 0.68);
 
