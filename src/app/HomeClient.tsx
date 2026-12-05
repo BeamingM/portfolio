@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { flushSync } from "react-dom";
 import TopNav from "@/components/TopNav";
 import EditorialPhotobook, {
@@ -56,13 +56,6 @@ export default function Home() {
   const [transitioningPhotoId, setTransitioningPhotoId] = useState<
     string | null
   >(null);
-
-  const selectedPhotoRef = useRef<PhotoItem | null>(null);
-  const didHydratePhotoUrlRef = useRef<boolean>(false);
-
-  useEffect(() => {
-    selectedPhotoRef.current = selectedPhoto;
-  }, [selectedPhoto]);
 
   const runViewTransition = useCallback(
     (update: () => void, platePhotoId?: string) => {
@@ -124,24 +117,6 @@ export default function Home() {
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
-  // Keep ?photo=<id> in sync with active Loupe selection without double-pushing PhotoModal history
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!didHydratePhotoUrlRef.current) {
-      didHydratePhotoUrlRef.current = true;
-      return;
-    }
-
-    const nextUrl = buildPortfolioUrl(
-      activeSection,
-      selectedPhoto?.id ?? null
-    );
-    const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (currentUrl !== nextUrl) {
-      window.history.replaceState(window.history.state, "", nextUrl);
-    }
-  }, [selectedPhoto, activeSection]);
-
   // Filter gallery items by active section in cohesive narrative chapter order
   const displayedPhotos = useMemo(() => {
     const filtered =
@@ -179,11 +154,13 @@ export default function Home() {
           "",
           newUrl
         );
-        if (window.scrollY > 400) {
+        if (window.scrollY > 24) {
           const archive = document.getElementById("photos-archive");
-          if (archive) {
-            archive.scrollIntoView({ behavior: "smooth" });
-          }
+          archive?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "instant"
+              : "smooth",
+          });
         }
       }
     },
@@ -192,7 +169,28 @@ export default function Home() {
 
 
   const handleModalSelectPhoto = useCallback((photo: PhotoItem) => {
+    const url = new URL(window.location.href);
+    const openingFromGallery = !url.searchParams.has("photo");
+    url.searchParams.set("photo", photo.id);
+
+    if (openingFromGallery) {
+      window.history.pushState({ ...window.history.state, galleryPhotoEntry: true }, "", url);
+    } else {
+      window.history.replaceState(window.history.state, "", url);
+    }
     setSelectedPhoto(photo);
+  }, []);
+
+  const handleModalClose = useCallback(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("photo");
+
+    if (window.history.state?.galleryPhotoEntry) {
+      window.history.back();
+    } else {
+      window.history.replaceState(window.history.state, "", url);
+    }
+    setSelectedPhoto(null);
   }, []);
 
   const handleModalNext = useCallback(() => {
@@ -200,11 +198,11 @@ export default function Home() {
     const curIdx = displayedPhotos.findIndex((p) => p.id === selectedPhoto.id);
     if (curIdx !== -1) {
       const nextIdx = (curIdx + 1) % displayedPhotos.length;
-      setSelectedPhoto(displayedPhotos[nextIdx]);
+      handleModalSelectPhoto(displayedPhotos[nextIdx]);
     } else {
-      setSelectedPhoto(displayedPhotos[0]);
+      handleModalSelectPhoto(displayedPhotos[0]);
     }
-  }, [selectedPhoto, displayedPhotos]);
+  }, [selectedPhoto, displayedPhotos, handleModalSelectPhoto]);
 
   const handleModalPrev = useCallback(() => {
     if (!selectedPhoto || displayedPhotos.length === 0) return;
@@ -212,11 +210,11 @@ export default function Home() {
     if (curIdx !== -1) {
       const prevIdx =
         (curIdx - 1 + displayedPhotos.length) % displayedPhotos.length;
-      setSelectedPhoto(displayedPhotos[prevIdx]);
+      handleModalSelectPhoto(displayedPhotos[prevIdx]);
     } else {
-      setSelectedPhoto(displayedPhotos[displayedPhotos.length - 1]);
+      handleModalSelectPhoto(displayedPhotos[displayedPhotos.length - 1]);
     }
-  }, [selectedPhoto, displayedPhotos]);
+  }, [selectedPhoto, displayedPhotos, handleModalSelectPhoto]);
 
   // Global keyboard shortcuts when modal/drawer closed: G (Monograph <-> Contact), I (Index <-> Monograph)
   useEffect(() => {
@@ -315,7 +313,7 @@ export default function Home() {
       <PhotoModal
         photo={selectedPhoto}
         photos={displayedPhotos}
-        onClose={() => setSelectedPhoto(null)}
+        onClose={handleModalClose}
         onNext={handleModalNext}
         onPrev={handleModalPrev}
         onSelectPhoto={handleModalSelectPhoto}

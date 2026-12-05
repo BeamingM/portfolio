@@ -199,9 +199,9 @@ test("TopNav: Clean single-mode masonry & transitions.dev sliding tabs", () => {
   assert(navCode.includes("t-tabs") && navCode.includes("SlidingSegmentedControl"), "TopNav must use transitions.dev sliding tabs");
 });
 
-test("TopNav: Mobile utility pill (>=40px tap targets) + sticky mobile category strip", () => {
+test("TopNav: 44px menu and sticky mobile category strip", () => {
   const navCode = fs.readFileSync(path.join(root, "src/components/TopNav.tsx"), "utf-8");
-  assert(navCode.includes("min-w-[40px] min-h-[40px]"), "Mobile utility buttons must meet >=40px tap targets");
+  assert(navCode.includes("size-11") && navCode.includes('aria-controls="atelier-drawer"'), "Menu trigger must have a 44px target and identify its drawer");
   assert(navCode.includes("data-mobile-section-tab"), "Mobile header must include razor-thin horizontal category strip");
 });
 
@@ -291,7 +291,7 @@ test("Clean SiteFooter: 3-column layout without counts, without gear column, wit
   assert(!footerCode.includes("Equipment"), "SiteFooter must NOT include camera gear column per user request");
 
   // Clean Copyright & Domain
-  assert(footerCode.includes("© 2026 CHAKARIN L. · ALL RIGHTS RESERVED."), "SiteFooter must strictly use © 2026 CHAKARIN L. · ALL RIGHTS RESERVED.");
+  assert(footerCode.includes("© 2026 Chakarin Limudom. All rights reserved."), "SiteFooter must identify the photographer in the copyright notice");
   assert(!footerCode.includes("BEAMINGMOTION. ALL RIGHTS RESERVED."), "SiteFooter copyright must not include BeamingMotion");
   assert(!footerCode.includes("ช่างภาพอิสระในกรุงเทพฯ · บันทึกภาพสารคดีและสตรีท"), "SiteFooter header must not have extra tagline");
 });
@@ -309,51 +309,20 @@ test("Dedicated /about Route: Standalone editorial page with bio, sharp 0px port
   assert(aboutClientCode.includes("rounded-none") && aboutClientCode.includes("plate-edge"), "About portrait must use sharp 0px corners with .plate-edge");
   assert(!BANNED_GEAR_SLOP_REGEX.test(aboutClientCode), "About page must contain zero camera/gear slop");
   assert(aboutClientCode.includes("<SiteFooter"), "About must render SiteFooter");
-  assert(aboutClientCode.includes("/profile.jpg"), "About must display portrait profile image");
+  const portraitSrc = aboutClientCode.match(/<Image\s+src="(\/[^"]+)"/)?.[1];
+  assert(portraitSrc && fs.existsSync(path.join(root, "public", portraitSrc)), "About portrait must point to an existing image");
 });
 
 // -----------------------------------------------------------------
-// Tier 6: Frosted Glass Countdown Overlay
+// Tier 6: Post-launch availability
 // -----------------------------------------------------------------
-console.log("\n[Tier 6: Frosted Glass Countdown Overlay]");
+console.log("\n[Tier 6: Post-launch availability]");
 
-test("CountdownOverlay: Target timestamp set to 22 October 2026 20:15 ICT", () => {
-  assert(fs.existsSync(path.join(root, "src/components/CountdownOverlay.tsx")), "CountdownOverlay.tsx must exist");
-  const overlayCode = fs.readFileSync(path.join(root, "src/components/CountdownOverlay.tsx"), "utf-8");
-  assert(overlayCode.includes("2026-10-22T20:15:00+07:00"), "CountdownOverlay must target 2026-10-22T20:15:00+07:00 (ICT)");
-});
-
-test("CountdownOverlay: Secret Invariant strictly maintained (never mentions birthday or secret date in UI)", () => {
-  const overlayCode = fs.readFileSync(path.join(root, "src/components/CountdownOverlay.tsx"), "utf-8");
-  // Check visible JSX
-  assert(!overlayCode.includes(">วันเกิด<"), "Must NOT display 'วันเกิด' in UI text");
-  assert(!overlayCode.includes(">22 ตุลาคม<"), "Must NOT display '22 ตุลาคม' in UI text");
-  assert(!overlayCode.includes(">20:15<"), "Must NOT display '20:15' in UI text");
-  assert(!overlayCode.includes(">Birthday<"), "Must NOT display 'Birthday' in UI text");
-});
-
-test("CountdownOverlay: Live ticking countdown implemented without bypass buttons in UI", () => {
-  const overlayCode = fs.readFileSync(path.join(root, "src/components/CountdownOverlay.tsx"), "utf-8");
-  assert(overlayCode.includes("setInterval"), "CountdownOverlay must tick with setInterval");
-  assert(overlayCode.includes("calculateTimeLeft"), "CountdownOverlay must calculate days, hours, mins, secs");
-  assert(overlayCode.includes("Coming Soon"), "CountdownOverlay must display clean Coming Soon title");
-  assert(!overlayCode.includes("Archive Locked"), "Must not display Archive Locked badge");
-  assert(!overlayCode.includes("บันทึกภาพถ่ายกำลังจะเปิดตัว"), "Must not display explanation tag");
-
+test("The home page serves the published gallery without a launch overlay", () => {
   const pageCode = fs.readFileSync(path.join(root, "src/app/page.tsx"), "utf-8");
-  assert(pageCode.includes("<CountdownOverlay"), "Home page must render CountdownOverlay");
-});
-
-test("CountdownOverlay: Zero-Flicker Frame-0 SSR Curtain & Secret Bypass Architecture", () => {
-  const overlayCode = fs.readFileSync(path.join(root, "src/components/CountdownOverlay.tsx"), "utf-8");
-  assert(overlayCode.includes('id="countdown-curtain"'), "CountdownOverlay must have id='countdown-curtain'");
-  assert(!overlayCode.includes("const mounted = useSyncExternalStore"), "Must not gate countdown curtain behind mounted hydration flag");
-
-  const cssCode = fs.readFileSync(path.join(root, "src/app/globals.css"), "utf-8");
-  assert(cssCode.includes("html.secret-preview #countdown-curtain"), "globals.css must include zero-flicker display:none rule for secret preview");
-
   const layoutCode = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf-8");
-  assert(layoutCode.includes("secret-preview"), "layout.tsx head script must check ?preview=true synchronously before first paint");
+  assert(pageCode.includes("HomeClient"), "The root route must serve the gallery");
+  assert(!pageCode.includes("CountdownOverlay") && !layoutCode.includes("CountdownOverlay"), "Do not mount the retired countdown");
 });
 
 // -----------------------------------------------------------------
@@ -385,15 +354,11 @@ function getJpgDimensions(filePath) {
   return null;
 }
 
-test("Gallery Asset Catalog: Total count is strictly 54 (18 Personal, 18 Event, 18 Various)", () => {
-  assert.strictEqual(galleryItems.length, 54, "Gallery items count must be exactly 54");
-  const counts = { personal: 0, "tu-photo": 0, psctu: 0 };
-  for (const item of galleryItems) {
-    counts[item.sectionId] = (counts[item.sectionId] || 0) + 1;
-  }
-  assert.strictEqual(counts.personal, 18, "Personal projects must contain exactly 18 photos");
-  assert.strictEqual(counts["tu-photo"], 18, "TU Photo must contain exactly 18 photos");
-  assert.strictEqual(counts.psctu, 18, "PSC.TU must contain exactly 18 photos");
+test("Gallery Asset Catalog: Every section is represented and photo IDs and paths are unique", () => {
+  const sections = new Set(galleryItems.map((item) => item.sectionId));
+  assert.deepStrictEqual(sections, new Set(["personal", "tu-photo", "psctu"]));
+  assert.strictEqual(new Set(galleryItems.map((item) => item.id)).size, galleryItems.length);
+  assert.strictEqual(new Set(galleryItems.map((item) => item.src)).size, galleryItems.length);
 });
 
 test("Gallery Asset Catalog: Every item points to an existing file in public/photos/", () => {
@@ -439,7 +404,7 @@ test("Gallery Exposure & Metadata Authenticity: Valid aperture, shutter, ISO, lo
   assert.strictEqual(siteProfile.gear, undefined, "siteProfile.gear must be removed per Zero Camera/Gear Slop invariant");
 });
 
-test("Gallery Bilingual Metadata: Non-empty title, titleTh, subtitle, series, and category for all 54 items", () => {
+test("Gallery Bilingual Metadata: Non-empty title, titleTh, subtitle, series, and category on every item", () => {
   for (const item of galleryItems) {
     assert(item.title && item.title.trim().length > 0, `Missing title on ${item.id}`);
     assert(item.titleTh && item.titleTh.trim().length > 0, `Missing Thai title on ${item.id}`);

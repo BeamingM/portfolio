@@ -620,6 +620,7 @@ export default function BoothPage() {
   return (
     <main
       id="main-content"
+      lang="th"
       className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#141413] text-[#F7F7F5] select-none"
     >
       {/* Top Bar */}

@@ -26,5 +26,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Verify catalog and site invariants
+        run: node scripts/verify-e2e.mjs
+
       - name: Build
         run: npx next build --webpack

@@ -360,9 +360,10 @@ dialog#photo-modal.photo-modal-dialog[open]::backdrop {
 
 .loupe-tick-bar {
   display: block;
-  width: 2px;
+  width: 1px;
+  max-width: 100%;
   height: 20px;
-  transform-origin: bottom center;
+  transform-origin: center;
   transition:
     transform 140ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
     background-color 140ms ease;
@@ -380,16 +381,6 @@ dialog#photo-modal.photo-modal-dialog[open]::backdrop {
   .loupe-btn-hover:hover {
     background-color: rgba(255, 255, 255, 0.14);
     color: #F2F2EE;
-  }
-  .loupe-close-hover:hover {
-    background-color: #F2F2EE;
-    color: #0D0D0C;
-    border-color: #F2F2EE;
-  }
-  .loupe-nav-hover:hover {
-    background-color: #F2F2EE;
-    color: #0D0D0C;
-    border-color: #F2F2EE;
   }
   .loupe-copy-hover:hover {
     background-color: #2B2B28;
@@ -1463,24 +1454,14 @@ function PhotoModalDialog({
       <header
         onClick={(e) => e.stopPropagation()}
         style={{ paddingTop: "max(0px, env(safe-area-inset-top))" }}
-        className="w-full shrink-0 z-30 bg-[#0D0D0C] border-b border-white/[0.08]"
+        className="w-full shrink-0 z-30 bg-[#0D0D0C]"
       >
-        <div className="h-12 px-3 sm:px-5 flex items-center justify-between gap-3">
+        <div className="h-[52px] px-3 sm:px-6 flex items-center justify-between gap-2">
           {/* Left: Quiet Series Context + Zoom Readout */}
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className="text-[13px] font-medium text-[#F2F2EE] tracking-[-0.01em] leading-[1.45] truncate">
               {displaySeries}
             </span>
-            {displayLocation && (
-              <>
-                <span className="hidden md:inline text-white/25 text-xs shrink-0" aria-hidden="true">
-                  ·
-                </span>
-                <span className="hidden md:inline text-[12px] text-[#8E8D88] leading-[1.45] truncate">
-                  {displayLocation}
-                </span>
-              </>
-            )}
             {isZoomed && (
               <button
                 type="button"
@@ -1488,7 +1469,7 @@ function PhotoModalDialog({
                   e.stopPropagation();
                   resetZoom();
                 }}
-                className="ml-1 px-2 py-0.5 rounded-full bg-[#222220] border border-white/15 font-mono text-[11px] tabular-nums text-[#E59838] shrink-0 cursor-pointer active:scale-[0.97] transition-transform"
+                className="ml-1 px-2 py-0.5 rounded-full bg-[#222220] border border-white/15 font-mono text-[11px] tabular-nums text-[#F2F2EE] shrink-0 cursor-pointer active:scale-[0.97] transition-transform"
                 title={lang === "th" ? "คลิกเพื่อคืนขนาดปกติ" : "Click to reset zoom"}
               >
                 {transform.scale.toFixed(1)}×
@@ -1497,7 +1478,7 @@ function PhotoModalDialog({
           </div>
 
           {/* Right: Monochrome Controls — Info (I) · Zoom (Z) · Close (Esc) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -1508,10 +1489,10 @@ function PhotoModalDialog({
               aria-pressed={showInfo}
               aria-expanded={showInfo}
               aria-controls="loupe-inspection-rail loupe-mobile-sheet"
-              className={`h-9 min-w-[36px] px-2.5 sm:px-3 rounded-full border transition-[color,background-color,border-color,transform] duration-150 cursor-pointer flex items-center justify-center gap-1.5 text-[12px] font-medium active:scale-[0.97] ${
+              className={`h-11 min-w-11 px-2.5 rounded-md focus-visible:outline-offset-[-3px] transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 text-[12px] font-medium ${
                 showInfo
-                  ? "bg-[#F2F2EE] text-[#0D0D0C] border-[#F2F2EE]"
-                  : "bg-[#161615] text-[#F2F2EE]/80 border-white/12 loupe-btn-hover"
+                  ? "bg-white/14 text-[#F2F2EE]"
+                  : "text-[#F2F2EE]/80 loupe-btn-hover"
               }`}
               title={
                 lang === "th"
@@ -1537,10 +1518,10 @@ function PhotoModalDialog({
               }}
               type="button"
               aria-pressed={isZoomed}
-              className={`w-9 h-9 rounded-full border transition-[color,background-color,border-color,transform] duration-150 cursor-pointer flex items-center justify-center active:scale-[0.97] ${
+              className={`size-11 rounded-md focus-visible:outline-offset-[-3px] transition-colors duration-150 cursor-pointer flex items-center justify-center ${
                 isZoomed
-                  ? "bg-[#F2F2EE] text-[#0D0D0C] border-[#F2F2EE]"
-                  : "bg-[#161615] text-[#F2F2EE]/80 border-white/12 loupe-btn-hover"
+                  ? "bg-white/14 text-[#F2F2EE]"
+                  : "text-[#F2F2EE]/80 loupe-btn-hover"
               }`}
               title={
                 lang === "th"
@@ -1571,7 +1552,7 @@ function PhotoModalDialog({
                 onClose();
               }}
               type="button"
-              className="w-9 h-9 rounded-full bg-[#222220] text-[#F2F2EE] border border-white/15 loupe-close-hover transition-[color,background-color,border-color,transform] duration-150 cursor-pointer flex items-center justify-center shrink-0 active:scale-[0.97]"
+              className="size-11 rounded-md focus-visible:outline-offset-[-3px] text-[#F2F2EE] loupe-btn-hover transition-colors duration-150 cursor-pointer flex items-center justify-center shrink-0"
               title={lang === "th" ? "ปิด (Esc)" : "Close (Esc)"}
               aria-label={lang === "th" ? "ปิดหน้าต่างดูภาพ" : "Close photo view"}
             >
@@ -1617,7 +1598,7 @@ function PhotoModalDialog({
                 onPrev();
               }}
               type="button"
-              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#0D0D0C]/75 text-[#F2F2EE] border border-white/15 loupe-nav-hover flex items-center justify-center transition-[color,background-color,border-color,transform] duration-150 cursor-pointer active:scale-[0.97]"
+              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-30 size-11 rounded-md bg-[#0D0D0C]/65 sm:bg-transparent text-[#F2F2EE] loupe-btn-hover flex items-center justify-center transition-colors duration-150 cursor-pointer"
               title={lang === "th" ? "ภาพก่อนหน้า (←)" : "Previous photo (←)"}
               aria-label={lang === "th" ? "ภาพก่อนหน้า" : "Previous photo"}
             >
@@ -1634,7 +1615,7 @@ function PhotoModalDialog({
                 onNext();
               }}
               type="button"
-              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#0D0D0C]/75 text-[#F2F2EE] border border-white/15 loupe-nav-hover flex items-center justify-center transition-[color,background-color,border-color,transform] duration-150 cursor-pointer active:scale-[0.97]"
+              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-30 size-11 rounded-md bg-[#0D0D0C]/65 sm:bg-transparent text-[#F2F2EE] loupe-btn-hover flex items-center justify-center transition-colors duration-150 cursor-pointer"
               title={lang === "th" ? "ภาพถัดไป (→)" : "Next photo (→)"}
               aria-label={lang === "th" ? "ภาพถัดไป" : "Next photo"}
             >
@@ -1804,7 +1785,7 @@ function PhotoModalDialog({
                   {lang === "th" ? "แสงและสปีด" : "Exposure"}
                 </span>
                 <span className="font-mono text-[12px] tabular-nums text-[#8E8D88] text-right leading-[1.45]">
-                  <span className="text-[#E59838]">
+                  <span className="text-[#F2F2EE]">
                     <span className="font-serif italic font-semibold mr-0.5">ƒ</span>/{apertureNumber}
                   </span>
                   <span className="text-white/25 mx-1.5" aria-hidden="true">·</span>
@@ -1830,7 +1811,7 @@ function PhotoModalDialog({
                 onClick={handleCopyLink}
                 className={`w-full h-10 px-4 rounded-lg border text-[13px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] ${
                   isCopied
-                    ? "bg-[#222220] border-[#E59838]/45 text-[#E59838]"
+                    ? "bg-[#222220] border-white/45 text-[#F2F2EE]"
                     : "bg-[#222220] border-white/12 text-[#F2F2EE] loupe-copy-hover"
                 }`}
               >
@@ -1865,19 +1846,19 @@ function PhotoModalDialog({
       <footer
         onClick={(e) => e.stopPropagation()}
         style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))" }}
-        className="w-full shrink-0 z-30 bg-[#0D0D0C] border-t border-white/[0.08] px-3 sm:px-5 pt-2"
+        className="w-full shrink-0 z-30 bg-[#0D0D0C] px-3 sm:px-6"
       >
         <div className="w-full flex items-center justify-between gap-3 sm:gap-5 min-h-[38px]">
-          {/* Desktop 1-Line Caption (Title · Location) */}
-          <div className="hidden lg:flex items-center min-w-0 flex-1 overflow-hidden">
+          {/* Frame title with location on desktop */}
+          <div className="flex items-center min-w-0 flex-1 overflow-hidden">
             <p className="text-[13px] leading-[1.45] truncate min-w-0">
               <span className="text-[#F2F2EE] font-medium">{primaryTitle}</span>
               {displayLocation && (
                 <>
-                  <span className="text-white/25 mx-2" aria-hidden="true">
+                  <span className="hidden lg:inline text-white/25 mx-2" aria-hidden="true">
                     ·
                   </span>
-                  <span className="text-[#8E8D88]">{displayLocation}</span>
+                  <span className="hidden lg:inline text-[#8E8D88]">{displayLocation}</span>
                 </>
               )}
             </p>
@@ -1886,7 +1867,7 @@ function PhotoModalDialog({
           {/* Dial Tick Scrubber (strictly transform: scaleY() only) */}
           <div
             data-loupe-scrubber="true"
-            className="relative flex-1 lg:flex-none lg:w-[400px] xl:w-[440px] flex items-center justify-center min-w-0"
+            className="relative w-[28%] lg:w-[300px] xl:w-[360px] flex items-center justify-center min-w-0"
           >
             {/* Floating Desktop Hover Preview Readout (only under fine pointer hover) */}
             {hoveredPhoto && hoveredTickIdx !== null && (
@@ -1901,7 +1882,7 @@ function PhotoModalDialog({
                 }}
                 className="hidden lg:flex pointer-events-none absolute -top-9 -translate-x-1/2 items-center gap-1.5 px-2.5 py-1 rounded bg-[#161615] border border-white/12 text-[11px] whitespace-nowrap shadow-md"
               >
-                <span className="font-mono tabular-nums text-[#E59838]">
+                <span className="font-mono tabular-nums text-[#F2F2EE]">
                   {String(hoveredTickIdx + 1).padStart(2, "0")}
                 </span>
                 <span className="text-white/25">·</span>
@@ -1932,37 +1913,17 @@ function PhotoModalDialog({
               onTouchStart={(e) => e.stopPropagation()}
               onTouchMove={(e) => e.stopPropagation()}
               onTouchEnd={(e) => e.stopPropagation()}
-              className={`w-full h-9 flex items-end justify-between select-none touch-none ${
+              className={`w-full h-9 flex items-center justify-between select-none touch-none ${
                 canJumpTicks ? (isScrubbing ? "cursor-grabbing" : "cursor-ew-resize") : "cursor-default"
               }`}
             >
               {activeList.map((item, idx) => {
                 const isCurrent = idx === activeIdx;
-                const isMajor = idx % 5 === 0;
-                const dist = hoveredTickIdx !== null ? Math.abs(idx - hoveredTickIdx) : Infinity;
-
-                let scaleY = isMajor ? 0.56 : 0.34;
-                if (isCurrent) {
-                  scaleY = 1;
-                } else if (dist === 0) {
-                  scaleY = 0.94;
-                } else if (dist === 1) {
-                  scaleY = 0.76;
-                } else if (dist === 2) {
-                  scaleY = 0.58;
-                } else if (dist === 3) {
-                  scaleY = Math.max(scaleY, 0.45);
-                }
-
-                const tickColor = isCurrent
-                  ? "#E59838"
-                  : dist === 0
+                const isHovered = hoveredTickIdx === idx;
+                const scaleY = isCurrent ? 0.55 : isHovered ? 0.4 : 0.16;
+                const tickColor = isCurrent || isHovered
                   ? "#F2F2EE"
-                  : dist === 1
-                  ? "rgba(242, 242, 238, 0.65)"
-                  : isMajor
-                  ? "rgba(242, 242, 238, 0.42)"
-                  : "rgba(242, 242, 238, 0.22)";
+                  : "rgba(242, 242, 238, 0.28)";
 
                 const itemTitle = lang === "th" && item.titleTh ? item.titleTh : item.title;
 
@@ -1979,7 +1940,7 @@ function PhotoModalDialog({
                         e.stopPropagation();
                         selectTickPhoto(idx, false);
                       }}
-                      className="flex-1 h-full flex items-end justify-center pb-1.5 bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-[#E59838]"
+                      className="flex-1 min-w-0 h-full flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-white"
                     >
                       <span
                         className="loupe-tick-bar"
@@ -1998,7 +1959,7 @@ function PhotoModalDialog({
                     data-scrubber-tick={idx}
                     data-photo-id={item.id}
                     aria-hidden="true"
-                    className="flex-1 h-full flex items-end justify-center pb-1.5"
+                    className="flex-1 min-w-0 h-full flex items-center justify-center"
                   >
                     <span
                       className="loupe-tick-bar"
@@ -2139,7 +2100,7 @@ function PhotoModalDialog({
           </div>
 
           {/* 3-Column Quick Actions: Zoom | Copy Link | Close */}
-          <div className="grid grid-cols-3 gap-2 px-4 py-3.5 shrink-0">
+          <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-1 px-4 py-1.5 shrink-0">
             <button
               type="button"
               tabIndex={showInfo ? 0 : -1}
@@ -2147,10 +2108,10 @@ function PhotoModalDialog({
                 toggleZoom();
                 setShowInfo(false);
               }}
-              className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-[11.5px] font-medium cursor-pointer active:scale-[0.97] transition-transform ${
+              className={`min-h-11 px-1 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 isZoomed
-                  ? "bg-[#222220] border-[#E59838]/45 text-[#E59838]"
-                  : "bg-[#222220] border-white/[0.08] text-[#F2F2EE]"
+                  ? "bg-white/10 text-[#F2F2EE]"
+                  : "text-[#F2F2EE] loupe-btn-hover"
               }`}
             >
               {isZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
@@ -2164,10 +2125,10 @@ function PhotoModalDialog({
               tabIndex={showInfo ? 0 : -1}
               data-loupe-copy-link="true"
               onClick={handleCopyLink}
-              className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-[11.5px] font-medium cursor-pointer active:scale-[0.97] transition-transform ${
+              className={`min-h-11 px-1 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 isCopied
-                  ? "bg-[#222220] border-[#E59838]/45 text-[#E59838]"
-                  : "bg-[#222220] border-white/[0.08] text-[#F2F2EE]"
+                  ? "bg-white/10 text-[#F2F2EE]"
+                  : "text-[#F2F2EE] loupe-btn-hover"
               }`}
             >
               {isCopied ? (
@@ -2213,8 +2174,8 @@ function PhotoModalDialog({
             )}
 
             {/* Frame Notes Inset Group */}
-            <div className="bg-[#222220]/70 rounded-xl border border-white/[0.07] px-3.5 py-2.5">
-              <h3 className="text-[10.5px] font-mono tracking-[0.08em] text-[#8E8D88] pb-2 border-b border-white/[0.07]">
+            <div className="border-y border-white/[0.08] py-2.5">
+              <h3 className="text-[12px] font-medium text-[#F2F2EE] pb-2">
                 {lang === "th" ? "รายละเอียดภาพ" : "Frame Notes"}
               </h3>
               <dl className="divide-y divide-white/[0.07] text-[12.5px]">
@@ -2234,12 +2195,12 @@ function PhotoModalDialog({
             </div>
 
             {/* Quiet Secondary Exposure Note */}
-            <div className="bg-[#222220]/50 rounded-xl border border-white/[0.06] px-3.5 py-2.5 flex items-baseline justify-between gap-4 text-[12px]">
+            <div className="py-2.5 flex items-baseline justify-between gap-4 text-[12px]">
               <span className="text-[#8E8D88] shrink-0 leading-[1.45]">
                 {lang === "th" ? "แสงและสปีด" : "Exposure"}
               </span>
               <span className="font-mono tabular-nums text-[#8E8D88] text-right leading-[1.45]">
-                <span className="text-[#E59838]">
+                <span className="text-[#F2F2EE]">
                   <span className="font-serif italic font-semibold mr-0.5">ƒ</span>/{apertureNumber}
                 </span>
                 <span className="text-white/25 mx-1.5" aria-hidden="true">·</span>
@@ -2275,8 +2236,6 @@ export default function PhotoModal({
   const { lang } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pointerDownOutsideRef = useRef(false);
-  const historyPushedRef = useRef(false);
-  const isPoppingHistoryRef = useRef(false);
   const isClosingRef = useRef(false);
   const zoomControlRef = useRef<{ isZoomed: () => boolean; resetZoom: () => void }>({
     isZoomed: () => false,
@@ -2371,71 +2330,12 @@ export default function PhotoModal({
     };
   }, []);
 
-  // Synchronize browser history state: pushState on open, replaceState on photo navigation
-  useEffect(() => {
-    if (photo) {
-      if (!historyPushedRef.current) {
-        isPoppingHistoryRef.current = false;
-        window.history.pushState(
-          { photoModalOpen: true, photoId: photo.id },
-          "",
-          window.location.href
-        );
-        historyPushedRef.current = true;
-      } else {
-        window.history.replaceState(
-          { photoModalOpen: true, photoId: photo.id },
-          "",
-          window.location.href
-        );
-      }
-    }
-  }, [photo]);
-
-  // Handle browser/device back button navigation (popstate)
-  useEffect(() => {
-    const handlePopState = (e: PopStateEvent) => {
-      if (historyPushedRef.current) {
-        if (!e.state?.photoModalOpen) {
-          isPoppingHistoryRef.current = true;
-          historyPushedRef.current = false;
-          onClose();
-        }
-      }
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-    };
-  }, [onClose]);
-
-  // Clean manual close: closes native dialog FIRST (for native focus return) and cleans up history
   const handleManualClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
-    const dialog = dialogRef.current;
-    if (dialog && dialog.open) {
-      dialog.close();
-    }
-    if (historyPushedRef.current && !isPoppingHistoryRef.current) {
-      isPoppingHistoryRef.current = true;
-      historyPushedRef.current = false;
-      window.history.back();
-    }
+    dialogRef.current?.close();
     onClose();
   }, [onClose]);
-
-  // Cleanup history state when modal unmounts unexpectedly
-  useEffect(() => {
-    return () => {
-      if (historyPushedRef.current && !isPoppingHistoryRef.current) {
-        isPoppingHistoryRef.current = true;
-        historyPushedRef.current = false;
-        window.history.back();
-      }
-    };
-  }, []);
 
   const activePhoto = photo ?? retainedPhoto;
   const displayTitle = activePhoto

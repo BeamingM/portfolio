@@ -121,6 +121,13 @@ function summarizeChapterDate(photos: PhotoItem[]): string {
   return `${dates[0]} – ${dates[dates.length - 1]}`;
 }
 
+const COLLAGE_OPENERS = [
+  "personal-bangkok-dawn",
+  "personal-marsh-sunbreak",
+  "personal-11",
+  "psctu-finale-dancers",
+];
+
 export function groupPhotosBySeries(items: PhotoItem[]): NarrativeChapter[] {
   const grouped = new Map<string, PhotoItem[]>();
 
@@ -174,12 +181,8 @@ export default function EditorialPhotobook({
 }: EditorialPhotobookProps) {
   const { lang } = useLanguage();
 
-  const [shuffleSeed, setShuffleSeed] = useState<number | null>(null);
   const [colCount, setColCount] = useState(4);
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      setShuffleSeed(Math.floor(Math.random() * 1_000_000_000) + 1);
-    }, 0);
     const syncCols = () => {
       if (window.innerWidth < 768) setColCount(2);
       else if (window.innerWidth < 1280) setColCount(3);
@@ -188,7 +191,6 @@ export default function EditorialPhotobook({
     const colTimer = window.setTimeout(syncCols, 0);
     window.addEventListener("resize", syncCols);
     return () => {
-      window.clearTimeout(id);
       window.clearTimeout(colTimer);
       window.removeEventListener("resize", syncCols);
     };
@@ -210,22 +212,14 @@ export default function EditorialPhotobook({
       i += 1;
     }
 
-    const portraits = roundRobin.filter((p) => p.orientation === "portrait");
-    const landscapes = roundRobin.filter((p) => p.orientation !== "portrait");
+    const prioritized = COLLAGE_OPENERS
+      .map((id) => roundRobin.find((photo) => photo.id === id))
+      .filter((photo): photo is PhotoItem => Boolean(photo));
+    const remaining = roundRobin.filter((photo) => !COLLAGE_OPENERS.includes(photo.id));
+    const sequence = [...prioritized, ...remaining];
+    const portraits = sequence.filter((photo) => photo.orientation === "portrait");
+    const landscapes = sequence.filter((photo) => photo.orientation === "landscape");
 
-    if (shuffleSeed !== null) {
-      let seed = shuffleSeed >>> 0;
-      const nextRand = () => {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
-      for (const arr of [portraits, landscapes]) {
-        for (let k = arr.length - 1; k > 0; k--) {
-          const j = Math.floor(nextRand() * (k + 1));
-          [arr[k], arr[j]] = [arr[j], arr[k]];
-        }
-      }
-    }
     const interleaved: PhotoItem[] = [];
     let pi = 0;
     let li = 0;
@@ -234,32 +228,8 @@ export default function EditorialPhotobook({
       if (li < landscapes.length) interleaved.push(landscapes[li++]);
     }
 
-    // Guarantee staggered P/L column tops across 4 CSS columns
-    const n = interleaved.length;
-    if (n >= 8 && portraits.length >= 2 && landscapes.length >= 2) {
-      const colStarts = [0, Math.floor(n / 4), Math.floor(n / 2), Math.floor((3 * n) / 4)];
-      for (let c = 0; c < colStarts.length; c++) {
-        const idx = colStarts[c];
-        const wantPortrait = c % 2 === 0;
-        const isPortrait = interleaved[idx]?.orientation === "portrait";
-        if (isPortrait !== wantPortrait) {
-          const swapIdx = interleaved.findIndex(
-            (p, j) =>
-              !colStarts.includes(j) &&
-              (p.orientation === "portrait") === wantPortrait
-          );
-          if (swapIdx !== -1) {
-            [interleaved[idx], interleaved[swapIdx]] = [
-              interleaved[swapIdx],
-              interleaved[idx],
-            ];
-          }
-        }
-      }
-    }
-
     return interleaved;
-  }, [chapters, shuffleSeed]);
+  }, [chapters]);
 
   const balancedColumns = useMemo(() => {
     const cols: PhotoItem[][] = Array.from({ length: colCount }, () => []);
@@ -320,7 +290,7 @@ export default function EditorialPhotobook({
   // MODE 1: MONOGRAPH PHOTOBOOK STREAM (Default)
   // =========================================================================
   return (
-    <div id="photos-archive" data-view-mode="monograph" className="w-full">
+    <div data-view-mode="monograph" className="w-full">
       <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 lg:px-6 pt-2 sm:pt-4 pb-16 sm:pb-24">
         <header className="min-h-[36svh] sm:min-h-[40svh] flex flex-col items-center justify-center text-center max-w-3xl mx-auto px-4 py-8">
           <p className="font-serif text-[44px] sm:text-[60px] lg:text-[72px] font-normal tracking-[-0.03em] leading-[1.02] text-[#111110]">
@@ -340,9 +310,15 @@ export default function EditorialPhotobook({
               aria-hidden="true"
             />
           </Link>
+          <a
+            href="#photos-archive"
+            className="mt-3 inline-flex min-h-11 items-center px-3 text-sm text-[#595854] underline decoration-black/25 underline-offset-4 hover:text-[#111110]"
+          >
+            {lang === "th" ? "ดูคลังภาพ" : "Browse archive"}
+          </a>
         </header>
 
-        <div className="flex gap-2 sm:gap-3 items-start">
+        <div id="photos-archive" tabIndex={-1} className="scroll-mt-28 flex gap-2 sm:gap-3 items-start focus:outline-none">
           {balancedColumns.map((col, colIdx) => (
             <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2 sm:gap-3">
               {col.map((photo, idx) => (

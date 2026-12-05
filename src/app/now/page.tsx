@@ -29,13 +29,27 @@ export const metadata: Metadata = {
   },
 };
 
+const XML_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
 function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+  const cdata = text.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/);
+  if (cdata) return cdata[1];
+  return text.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/g, (entity, key: string) => {
+    if (!key.startsWith("#")) return XML_ENTITIES[key];
+
+    const hex = key.startsWith("#x");
+    const code = Number.parseInt(key.slice(hex ? 2 : 1), hex ? 16 : 10);
+    if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+      return entity;
+    }
+    return String.fromCodePoint(code);
+  });
 }
 
 function formatStarRating(raw: string): string | undefined {

@@ -265,8 +265,8 @@ export default function TopNav({
             type="button"
             aria-expanded={isDrawerOpen}
             aria-controls="atelier-drawer"
-            aria-label="Open menu"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[#595854] hover:text-[#111110] hover:bg-black/[0.05] active:scale-[0.96] transition-[background-color,color,transform] duration-[150ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer shrink-0"
+            aria-label={lang === "th" ? "เปิดเมนู" : "Open menu"}
+            className="inline-flex items-center justify-center size-11 rounded-full text-[#595854] hover:text-[#111110] hover:bg-black/[0.05] active:scale-[0.96] transition-[background-color,color,transform] duration-[150ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer shrink-0"
           >
             <Menu className="w-4 h-4" aria-hidden="true" />
           </button>
