@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "รับรูปภาพ — Chakarin Studio",
-  description: "บันทึกรูปภาพ 9:16 สำหรับลง Story",
+  description: "บันทึกรูปภาพจาก Studio Booth",
   referrer: "no-referrer",
   robots: {
     index: false,

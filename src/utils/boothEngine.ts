@@ -1,4 +1,4 @@
-import { drawFestivalFrame, FESTIVAL_FRAMES, type FestivalFrameId } from "./boothFestivals";
+import { drawFestivalFrame, festivalHeight, FESTIVAL_FRAMES, type FestivalFrameId } from "./boothFestivals";
 
 export type BoothFilterId = "natural" | "warm" | "mono" | "flash";
 export type BoothLayoutId = "three-frames" | "two-frames" | "boomerang";
@@ -346,14 +346,31 @@ function renderCardToCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  const isDark = config.paperTheme === "darkroom";
   const festival = FESTIVAL_FRAMES.find((frame) => frame.id === config.festivalFrame);
+  if (festival) {
+    canvas.height = Math.round(festivalHeight(festival.id) * scale);
+    const { serif, sans } = resolveFonts();
+    const single = config.layout === "boomerang";
+    const sources = single ? [frames[singleBoomerangFrameIndex ?? Math.floor(frames.length / 2)]] : frames;
+    drawFestivalFrame(ctx, festival, scale, serif, sans,
+      config.eventTitle || "Chakarin Studio",
+      config.eventDate || formatDefaultEventDate(),
+      sources.length,
+      (index, x, y, w, h) => {
+        const source = sources[index];
+        if (source) drawCoverImage(ctx, source, x, y, w, h, config.filter);
+      },
+    );
+    return canvas;
+  }
+
+  const isDark = config.paperTheme === "darkroom";
   const bg = isDark ? "#141413" : "#F7F7F5";
   const ink = isDark ? "#F7F7F5" : "#161615";
   const muted = isDark ? "#9E9B93" : "#66625B";
   const hairline = isDark ? "#2A2A27" : "#DDD8CE";
 
-  ctx.fillStyle = festival?.paper ?? bg;
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
   const px = Math.round(84 * scale);
@@ -391,7 +408,7 @@ function renderCardToCanvas(
 
   // Editorial caption positioned directly below frames, keeping the bottom 360px clean
   const captionTop = Math.round(1474 * scale);
-  ctx.strokeStyle = festival?.accent ?? hairline;
+  ctx.strokeStyle = hairline;
   ctx.lineWidth = Math.max(1, Math.round(1.5 * scale));
   ctx.beginPath();
   ctx.moveTo(px, captionTop);
@@ -399,12 +416,11 @@ function renderCardToCanvas(
   ctx.stroke();
 
   const { serif, sans } = resolveFonts();
-  if (festival) drawFestivalFrame(ctx, festival, scale, sans, serif);
   const title = (config.eventTitle || "Chakarin Studio").trim();
   const dateText = (config.eventDate || formatDefaultEventDate()).trim();
   const titleIsThai = hasThaiChars(title);
 
-  ctx.fillStyle = festival?.ink ?? ink;
+  ctx.fillStyle = ink;
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   ctx.font = titleIsThai
@@ -412,7 +428,7 @@ function renderCardToCanvas(
     : `italic 400 ${Math.round(34 * scale)}px ${serif}`;
   ctx.fillText(title, px, captionTop + Math.round(22 * scale), frameW * 0.68);
 
-  ctx.fillStyle = festival?.ink ?? muted;
+  ctx.fillStyle = muted;
   ctx.font = `400 ${Math.round(21 * scale)}px ${sans}`;
   ctx.fillText(dateText, px, captionTop + Math.round(68 * scale), frameW * 0.68);
 

@@ -36,7 +36,7 @@ export default function StoryCardPreview({
 
   return (
     <div
-      className={`relative aspect-[9/16] w-full overflow-hidden rounded-sm shadow-[0_14px_38px_-12px_rgba(0,0,0,0.28)] ${className}`}
+      className={`relative w-full overflow-hidden rounded-sm shadow-[0_14px_38px_-12px_rgba(0,0,0,0.28)] ${className}`}
     >
       {frames ? (
         frames.map((src, idx) => (
@@ -46,7 +46,7 @@ export default function StoryCardPreview({
             src={src}
             alt={idx === 0 ? alt : ""}
             aria-hidden={idx !== frameIdx}
-            className="absolute inset-0 h-full w-full object-cover"
+            className={idx === 0 ? "block h-auto w-full" : "absolute inset-0 h-full w-full object-contain"}
             style={{ opacity: idx === frameIdx ? 1 : 0 }}
           />
         ))
@@ -55,7 +55,7 @@ export default function StoryCardPreview({
         <img
           src={imageDataUrl}
           alt={alt}
-          className="h-full w-full object-cover"
+          className="block h-auto w-full"
         />
       )}
     </div>

@@ -9,120 +9,104 @@ export const FESTIVAL_FRAMES = [
 export type FestivalFrameId = (typeof FESTIVAL_FRAMES)[number]["id"];
 type FestivalFrame = (typeof FESTIVAL_FRAMES)[number];
 
-function line(ctx: CanvasRenderingContext2D, x: number, y: number, toX: number, toY: number) {
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(toX, toY);
-  ctx.stroke();
-}
+type Slot = readonly [x: number, y: number, width: number, height: number, rotation?: number];
 
-function sprig(ctx: CanvasRenderingContext2D, x: number, y: number, direction: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(direction, 1);
-  ctx.strokeStyle = "#546448";
-  ctx.lineWidth = 3;
-  line(ctx, 0, 22, 125, -29);
-  for (let i = 0; i < 7; i++) {
-    const dx = 12 + i * 15;
-    const dy = 17 - i * 6;
-    line(ctx, dx, dy, dx - 8, dy - 21);
-    line(ctx, dx, dy, dx + 24, dy + 5);
-  }
-  ctx.fillStyle = "#a14239";
-  for (const [dx, dy] of [[44, -15], [53, -19], [53, -9]]) {
-    ctx.beginPath();
-    ctx.arc(dx, dy, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
+const PRINTS: Record<FestivalFrameId, {
+  height: number;
+  slots: readonly Slot[];
+  solo: Slot;
+  title: readonly [number, number];
+}> = {
+  christmas: { height: 1080, slots: [[290, 120, 680, 570, 0.055], [75, 430, 420, 350, -0.12], [536, 638, 410, 300, 0.075]], solo: [135, 180, 810, 660], title: [74, 102] },
+  "new-year": { height: 1350, slots: [[94, 205, 892, 560], [94, 790, 432, 390], [554, 790, 432, 390]], solo: [94, 205, 892, 975], title: [94, 155] },
+  "lunar-new-year": { height: 1350, slots: [[154, 215, 772, 780]], solo: [154, 215, 772, 780], title: [154, 156] },
+  songkran: { height: 720, slots: [[58, 138, 605, 470], [680, 138, 342, 225], [680, 383, 342, 225]], solo: [58, 138, 964, 470], title: [58, 101] },
+  "loy-krathong": { height: 1080, slots: [[76, 245, 591, 667], [693, 245, 310, 321], [693, 591, 310, 321]], solo: [140, 245, 800, 667], title: [76, 174] },
+};
 
-function fireworks(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number) {
-  for (let i = 0; i < 10; i++) {
-    const a = i * Math.PI / 5;
-    line(ctx, x + Math.cos(a) * radius * 0.30, y + Math.sin(a) * radius * 0.30,
-      x + Math.cos(a) * radius, y + Math.sin(a) * radius);
-  }
-}
-
-function waves(ctx: CanvasRenderingContext2D, x: number, y: number, count: number) {
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  for (let i = 0; i < count; i++) {
-    const start = x + i * 42;
-    ctx.quadraticCurveTo(start + 10.5, y - 12, start + 21, y);
-    ctx.quadraticCurveTo(start + 31.5, y + 12, start + 42, y);
-  }
-  ctx.stroke();
-}
-
-function drawOrnament(ctx: CanvasRenderingContext2D, frame: FestivalFrame) {
-  ctx.strokeStyle = frame.accent;
-  ctx.fillStyle = frame.accent;
-  ctx.lineWidth = 2.5;
-
-  switch (frame.id) {
-    case "christmas":
-      sprig(ctx, 110, 174, 1);
-      sprig(ctx, 970, 174, -1);
-      break;
-    case "new-year":
-      fireworks(ctx, 152, 147, 42);
-      fireworks(ctx, 922, 156, 34);
-      fireworks(ctx, 916, 103, 13);
-      break;
-    case "lunar-new-year":
-      for (const x of [154, 926]) {
-        line(ctx, x, 91, x, 113);
-        ctx.beginPath();
-        ctx.ellipse(x, 141, 31, 24, 0, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(x, 141, 15, 24, 0, 0, 2 * Math.PI);
-        ctx.stroke();
-        line(ctx, x, 165, x, 188);
-      }
-      break;
-    case "songkran":
-      for (const x of [102, 852]) {
-        waves(ctx, x, 145, 3);
-        waves(ctx, x, 161, 3);
-        waves(ctx, x, 177, 3);
-      }
-      break;
-    case "loy-krathong":
-      for (const x of [162, 918]) {
-        ctx.beginPath();
-        ctx.moveTo(x - 31, 160);
-        ctx.quadraticCurveTo(x, 189, x + 31, 160);
-        ctx.lineTo(x - 31, 160);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(x, 145, 5, 10, 0, 0, 2 * Math.PI);
-        ctx.fill();
-        waves(ctx, x - 42, 186, 2);
-      }
-      break;
-  }
+export function festivalHeight(id?: FestivalFrameId): number {
+  return id && PRINTS[id]?.height || 1920;
 }
 
 export function drawFestivalFrame(
   ctx: CanvasRenderingContext2D,
   frame: FestivalFrame,
   scale: number,
-  font: string,
   serif: string,
+  sans: string,
+  title: string,
+  date: string,
+  count: number,
+  drawPhoto: (index: number, x: number, y: number, width: number, height: number) => void,
 ) {
+  const print = PRINTS[frame.id];
   ctx.save();
   ctx.scale(scale, scale);
-  drawOrnament(ctx, frame);
+  ctx.fillStyle = frame.paper;
+  ctx.fillRect(0, 0, 1080, print.height);
+
+  ctx.strokeStyle = frame.accent;
+  ctx.fillStyle = frame.accent;
+  ctx.lineWidth = 3;
+  if (frame.id === "christmas") {
+    for (let x = 10; x < 1080; x += 38) ctx.fillRect(x, 0, 15, 1080);
+    ctx.fillStyle = frame.paper;
+    ctx.fillRect(32, 27, 1016, 1026);
+  } else if (frame.id === "songkran") {
+    ctx.lineWidth = 10;
+    for (const y of [70, 92, 114]) {
+      ctx.beginPath();
+      ctx.moveTo(765, y);
+      for (let x = 765; x < 1000; x += 44) {
+        ctx.quadraticCurveTo(x + 11, y - 11, x + 22, y);
+        ctx.quadraticCurveTo(x + 33, y + 11, x + 44, y);
+      }
+      ctx.stroke();
+    }
+  } else if (frame.id === "lunar-new-year") {
+    ctx.strokeRect(47, 47, 986, 1256);
+    ctx.strokeRect(62, 62, 956, 1226);
+    for (const x of [120, 960]) {
+      ctx.beginPath();
+      ctx.ellipse(x, 1110, 30, 48, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.fillRect(x - 2, 1158, 4, 40);
+    }
+  } else {
+    for (const [x, y, radius] of [[872, 101, 21], [948, 147, 13], [990, 70, 9]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+
+  const pairs: Partial<Record<FestivalFrameId, readonly Slot[]>> = {
+    "new-year": [[94, 205, 892, 470], [94, 700, 892, 480]],
+    songkran: [[58, 138, 605, 470], [680, 138, 342, 470]],
+    "loy-krathong": [[76, 245, 591, 667], [693, 245, 310, 667]],
+  };
+  const slots = count === 1 ? [print.solo] : (count === 2 && pairs[frame.id]) || print.slots.slice(0, count);
+  slots.forEach(([x, y, w, h, rotation = 0], index) => {
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(rotation);
+    if (frame.id === "christmas") {
+      ctx.fillStyle = "#fbf5e7";
+      ctx.fillRect(-w / 2 - 14, -h / 2 - 14, w + 28, h + 48);
+    }
+    drawPhoto(index, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  });
+
   ctx.fillStyle = frame.ink;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `italic 68px ${serif}`;
-  ctx.fillText(frame.title, 540, 139, 580);
-  ctx.font = `500 23px ${font}`;
-  ctx.fillText(frame.label, 540, 188);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `italic 78px ${serif}`;
+  ctx.fillText(frame.title, ...print.title, 720);
+  ctx.font = `500 27px ${sans}`;
+  const footer = print.height - (frame.id === "lunar-new-year" ? 82 : 43);
+  ctx.fillText(title, 76, footer, 650);
+  ctx.textAlign = "right";
+  ctx.fillText(date, 1004, footer, 250);
   ctx.restore();
 }
