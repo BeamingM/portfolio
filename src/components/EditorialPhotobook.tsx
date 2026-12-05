@@ -301,15 +301,9 @@ export default function EditorialPhotobook({
               aria-hidden="true"
             />
           </Link>
-          <a
-            href="#photos-archive"
-            className="mt-3 inline-flex min-h-11 items-center px-3 text-sm text-[#595854] underline decoration-black/25 underline-offset-4 hover:text-[#111110]"
-          >
-            {lang === "th" ? "ดูคลังภาพ" : "Browse archive"}
-          </a>
         </header>
 
-        <div id="photos-archive" tabIndex={-1} className="scroll-mt-28 flex gap-2 sm:gap-3 items-start focus:outline-none">
+        <div id="photos-archive" className="scroll-mt-28 flex gap-2 sm:gap-3 items-start">
           {balancedColumns.map((col, colIdx) => (
             <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2 sm:gap-3">
               {col.map((photo, idx) => (

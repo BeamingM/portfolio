@@ -229,28 +229,12 @@ dialog#photo-modal.photo-modal-dialog[open]::backdrop {
     filter var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
-.loupe-sheet-scrim {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-.loupe-sheet-scrim[data-open="true"] {
-  opacity: 1;
-  pointer-events: auto;
-  transition: opacity var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-.loupe-bottom-sheet {
-  transform: translate3d(0, 100%, 0);
-  pointer-events: none;
-  transition: transform var(--t-duration-medium, 350ms) var(--t-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1));
-}
-.loupe-bottom-sheet[data-open="true"] {
-  transform: translate3d(0, 0, 0);
-  pointer-events: auto;
-  transition: transform var(--t-duration-slow, 400ms) var(--t-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1));
-}
-.loupe-bottom-sheet[data-dragging="true"] {
-  transition: none !important;
+@media (width < 64rem) {
+  @supports (height: 1cqh) {
+    .loupe-image-with-notes {
+      max-height: calc(100cqh - 1.5rem);
+    }
+  }
 }
 
 .loupe-icon-swap {
@@ -393,8 +377,6 @@ dialog#photo-modal.photo-modal-dialog[open]::backdrop {
   dialog#photo-modal.photo-modal-dialog::backdrop,
   .loupe-split-rail,
   .loupe-split-rail-inner,
-  .loupe-sheet-scrim,
-  .loupe-bottom-sheet,
   .loupe-icon-swap .loupe-icon,
   .loupe-tick-bar {
     transition: none !important;
@@ -502,12 +484,6 @@ function PhotoModalDialog({
   const [isDismissSnapping, setIsDismissSnapping] = useState(false);
   const dismissYRef = useRef(0);
   const gestureDirectionRef = useRef<"none" | "horizontal" | "vertical">("none");
-
-  // Mobile bottom sheet drag-to-dismiss state
-  const [sheetDragY, setSheetDragY] = useState(0);
-  const [isSheetDragging, setIsSheetDragging] = useState(false);
-  const sheetDragStartRef = useRef<{ y: number; time: number } | null>(null);
-  const sheetDragYRef = useRef(0);
 
   // Mutable refs to prevent stale closures during high-frequency RAF wheel/touch events
   const scaleRef = useRef<number>(1);
@@ -1010,9 +986,9 @@ function PhotoModalDialog({
   // Mobile / Touchscreen Pinch & Pan Handlers + Interactive Swipe-Down Dismiss
   const handleTouchStart = (e: React.TouchEvent) => {
     const target = e.target as HTMLElement | null;
-    // Isolate touches inside the Mobile Bottom Sheet, Desktop Rail, or Dial Scrubber
+    // Isolate touches inside the mobile notes, desktop details, or Dial Scrubber
     if (
-      target?.closest('[data-loupe-sheet="true"]') ||
+      target?.closest('[data-loupe-mobile-notes="true"]') ||
       target?.closest('[data-loupe-rail="true"]') ||
       target?.closest('[data-loupe-scrubber="true"]')
     ) {
@@ -1299,42 +1275,6 @@ function PhotoModalDialog({
     }
   };
 
-  // Mobile Bottom Sheet Grabber touch drag-to-dismiss
-  const handleSheetHandleTouchStart = (e: React.TouchEvent) => {
-    e.stopPropagation();
-    if (e.touches.length !== 1) return;
-    sheetDragStartRef.current = { y: e.touches[0].clientY, time: Date.now() };
-    sheetDragYRef.current = 0;
-    setIsSheetDragging(true);
-  };
-
-  const handleSheetHandleTouchMove = (e: React.TouchEvent) => {
-    e.stopPropagation();
-    if (!sheetDragStartRef.current || e.touches.length !== 1) return;
-    const delta = e.touches[0].clientY - sheetDragStartRef.current.y;
-    const clamped = delta > 0 ? delta : delta * 0.18;
-    sheetDragYRef.current = clamped;
-    setSheetDragY(clamped);
-  };
-
-  const handleSheetHandleTouchEnd = (e: React.TouchEvent) => {
-    e.stopPropagation();
-    if (!sheetDragStartRef.current) return;
-    const elapsed = Math.max(1, Date.now() - sheetDragStartRef.current.time);
-    const dy = sheetDragYRef.current;
-    const velocity = dy / elapsed;
-
-    sheetDragStartRef.current = null;
-    sheetDragYRef.current = 0;
-    setIsSheetDragging(false);
-    setSheetDragY(0);
-
-    if (dy > 75 || (velocity > 0.45 && dy > 28)) {
-      triggerHaptic("light");
-      setShowInfo(false);
-    }
-  };
-
   // Localized copy & paired TH/EN titles
   const primaryTitle = lang === "th" && photo.titleTh ? photo.titleTh : photo.title;
   const secondaryTitle =
@@ -1371,7 +1311,7 @@ function PhotoModalDialog({
     ? 1 - Math.min(Math.max(0, dismissY) / 1500, 0.12)
     : 1;
 
-  // Frame detail metadata rows shared across Desktop Split Rail & Mobile Bottom Sheet
+  // Frame detail metadata rows shared across desktop and mobile details
   const frameDetailRows = [
     {
       key: "series",
@@ -1439,7 +1379,7 @@ function PhotoModalDialog({
         overscrollBehavior: "contain",
         pointerEvents: isActive ? "auto" : "none",
       }}
-      className="relative w-full h-full flex flex-col select-none overflow-hidden touch-none overscroll-contain text-[#F2F2EE]"
+      className="relative w-full h-full flex flex-col select-none overflow-hidden overscroll-contain text-[#F2F2EE]"
     >
       {/* Screen-reader live announcement for Copy Link confirmation */}
       <span className="sr-only" aria-live="polite" role="status">
@@ -1488,7 +1428,7 @@ function PhotoModalDialog({
               type="button"
               aria-pressed={showInfo}
               aria-expanded={showInfo}
-              aria-controls="loupe-inspection-rail loupe-mobile-sheet"
+              aria-controls="loupe-inspection-rail loupe-mobile-notes"
               className={`h-11 min-w-11 px-2.5 rounded-md focus-visible:outline-offset-[-3px] transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 text-[12px] font-medium ${
                 showInfo
                   ? "bg-white/14 text-[#F2F2EE]"
@@ -1586,7 +1526,7 @@ function PhotoModalDialog({
             }
           }}
           style={{ touchAction: "none" }}
-          className="flex-1 min-w-0 min-h-0 h-full relative flex items-center justify-center px-2 py-2 sm:px-14 sm:py-3 lg:px-16 lg:py-4 overflow-hidden select-none cursor-default touch-none"
+          className="flex-1 min-w-0 min-h-0 h-full relative flex items-center justify-center [container-type:size] px-2 py-2 sm:px-14 sm:py-3 lg:px-16 lg:py-4 overflow-hidden select-none cursor-default touch-none"
         >
           {/* Prev / Next Navigation Chevrons — anchored inside the Left Stage so Next never overlaps Desktop Rail */}
           {onPrev && (
@@ -1661,7 +1601,7 @@ function PhotoModalDialog({
                 unoptimized
                 draggable={false}
                 data-protected="true"
-                className="block max-h-[calc(100dvh-124px)] sm:max-h-[calc(100dvh-136px)] max-w-full w-auto h-auto object-contain rounded-none select-none pointer-events-none"
+                className={`${showInfo ? "loupe-image-with-notes" : ""} block max-h-[calc(100dvh-124px)] sm:max-h-[calc(100dvh-136px)] max-w-full w-auto h-auto object-contain rounded-none select-none pointer-events-none`}
               />
 
               {/* Silent Anti-Theft Protection Shield with Click / Double-Click Zoom & Drag-to-Pan */}
@@ -1842,6 +1782,61 @@ function PhotoModalDialog({
         </aside>
       </div>
 
+      <section
+        id="loupe-mobile-notes"
+        data-loupe-mobile-notes="true"
+        aria-label={lang === "th" ? "รายละเอียดภาพ" : "Photograph details"}
+        hidden={!showInfo}
+        onClick={(event) => event.stopPropagation()}
+        className="lg:hidden max-h-[46dvh] shrink-0 overflow-y-auto overscroll-contain touch-pan-y border-t border-white/15 bg-[#181917] px-5 py-4 select-text focus-visible:outline-offset-[-3px]"
+        tabIndex={showInfo ? 0 : -1}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className={`text-[23px] leading-[1.15] text-[#F2F2EE] ${lang === "th" ? "font-sans font-medium" : "font-serif"}`}>
+              {primaryTitle}
+            </h2>
+            {secondaryTitle && (
+              <p className="mt-1 text-[13px] leading-snug text-[#B4B4AE]">{secondaryTitle}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            data-loupe-copy-link="true"
+            onClick={handleCopyLink}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-1 text-xs text-[#F2F2EE] underline decoration-white/30 underline-offset-4 hover:decoration-white"
+          >
+            {isCopied ? (
+              <AnimatedCheckIcon key={copySeq} className="size-3.5" />
+            ) : (
+              <Link2 className="size-3.5" aria-hidden="true" />
+            )}
+            {isCopied ? (lang === "th" ? "คัดลอกแล้ว" : "Copied") : (lang === "th" ? "คัดลอกลิงก์" : "Copy link")}
+          </button>
+        </div>
+        {photo.subtitle && (
+          <p className="mt-3 max-w-prose text-[13px] leading-relaxed text-[#D0D0CA]">{photo.subtitle}</p>
+        )}
+
+        <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-white/15 pt-3 text-[12px]">
+          {frameDetailRows.filter(({ key }) => key !== "series").map(({ key, label, value }) => (
+            <div key={key} className="min-w-0">
+              <dt className="text-[#ADAEA7]">{label}</dt>
+              <dd className="mt-0.5 break-words tabular-nums text-[#F2F2EE]">{value}</dd>
+            </div>
+          ))}
+          <div className="col-span-2">
+            <dt className="text-[#ADAEA7]">{lang === "th" ? "แสงและสปีด" : "Exposure"}</dt>
+            <dd className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums text-[#F2F2EE]">
+              <span>ƒ/{apertureNumber}</span>
+              <span>{photo.specs.shutter}</span>
+              <span>ISO {isoValue}</span>
+              {focalLengthDisplay && <span>{focalLengthDisplay}</span>}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
       {/* Feature 3: Quiet Bottom Darkroom Dock — Caption · Dial Tick Scrubber · Frame Counter */}
       <footer
         onClick={(e) => e.stopPropagation()}
@@ -1850,7 +1845,7 @@ function PhotoModalDialog({
       >
         <div className="w-full flex items-center justify-between gap-3 sm:gap-5 min-h-[38px]">
           {/* Frame title with location on desktop */}
-          <div className="flex items-center min-w-0 flex-1 overflow-hidden">
+          <div className={`${showInfo ? "hidden lg:flex" : "flex"} items-center min-w-0 flex-1 overflow-hidden`}>
             <p className="text-[13px] leading-[1.45] truncate min-w-0">
               <span className="text-[#F2F2EE] font-medium">{primaryTitle}</span>
               {displayLocation && (
@@ -2014,210 +2009,6 @@ function PhotoModalDialog({
         </div>
       </footer>
 
-      {/* Feature 2: @robertvklinken Mobile Darkroom Bottom Sheet (< lg) */}
-      <div
-        className="lg:hidden fixed inset-0 z-40 pointer-events-none"
-        aria-hidden={!showInfo}
-      >
-        {/* Dimmed Scrim */}
-        <div
-          data-open={showInfo ? "true" : "false"}
-          onClick={(e) => {
-            e.stopPropagation();
-            triggerHaptic("light");
-            setShowInfo(false);
-          }}
-          className="absolute inset-0 bg-black/60 loupe-sheet-scrim"
-        />
-
-        {/* Tactile Darkroom Bottom Sheet */}
-        <section
-          id="loupe-mobile-sheet"
-          data-loupe-sheet="true"
-          data-open={showInfo ? "true" : "false"}
-          data-dragging={isSheetDragging ? "true" : "false"}
-          aria-label={lang === "th" ? "รายละเอียดภาพ" : "Photograph details"}
-          onClick={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onTouchEnd={(e) => e.stopPropagation()}
-          style={{
-            paddingBottom: "max(16px, env(safe-area-inset-bottom))",
-            transform: isSheetDragging
-              ? `translate3d(0, ${Math.max(0, sheetDragY)}px, 0)`
-              : undefined,
-            overscrollBehavior: "contain",
-          }}
-          className="absolute inset-x-0 bottom-0 max-h-[82svh] bg-[#161615] border-t border-white/10 rounded-t-[20px] flex flex-col overflow-hidden overscroll-contain loupe-bottom-sheet"
-        >
-          {/* Top Grabber Handle & Compact Thumbnail + Title + Close Header */}
-          <div
-            onTouchStart={handleSheetHandleTouchStart}
-            onTouchMove={handleSheetHandleTouchMove}
-            onTouchEnd={handleSheetHandleTouchEnd}
-            className="shrink-0 touch-none"
-          >
-            <div className="w-full pt-2.5 pb-2 flex justify-center">
-              <div className="w-9 h-1 rounded-full bg-white/25" aria-hidden="true" />
-            </div>
-
-            <div className="px-4 pb-3.5 border-b border-white/[0.08] flex items-center gap-3">
-              {/* Compact 0px-corner Thumbnail */}
-              <div className="w-11 h-11 shrink-0 relative bg-[#0D0D0C] overflow-hidden rounded-none plate-edge-dark">
-                <Image
-                  src={photo.src}
-                  alt=""
-                  width={88}
-                  height={88}
-                  unoptimized
-                  draggable={false}
-                  data-protected="true"
-                  className="w-full h-full object-cover rounded-none pointer-events-none select-none"
-                />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-medium text-[#F2F2EE] leading-[1.4] truncate">
-                  {primaryTitle}
-                </h2>
-                <p className="text-[12px] text-[#8E8D88] leading-[1.4] truncate">
-                  {secondaryTitle || displaySeries}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                tabIndex={showInfo ? 0 : -1}
-                onClick={() => {
-                  triggerHaptic("light");
-                  setShowInfo(false);
-                }}
-                className="w-9 h-9 rounded-full bg-[#222220] text-[#F2F2EE]/85 border border-white/10 flex items-center justify-center shrink-0 cursor-pointer active:scale-[0.97]"
-                aria-label={lang === "th" ? "ปิดแผงรายละเอียด" : "Close details sheet"}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* 3-Column Quick Actions: Zoom | Copy Link | Close */}
-          <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-1 px-4 py-1.5 shrink-0">
-            <button
-              type="button"
-              tabIndex={showInfo ? 0 : -1}
-              onClick={() => {
-                toggleZoom();
-                setShowInfo(false);
-              }}
-              className={`min-h-11 px-1 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                isZoomed
-                  ? "bg-white/10 text-[#F2F2EE]"
-                  : "text-[#F2F2EE] loupe-btn-hover"
-              }`}
-            >
-              {isZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
-              <span className="leading-[1.3]">
-                {lang === "th" ? (isZoomed ? "ขนาดปกติ" : "ขยายภาพ") : isZoomed ? "Reset" : "Zoom"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={showInfo ? 0 : -1}
-              data-loupe-copy-link="true"
-              onClick={handleCopyLink}
-              className={`min-h-11 px-1 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                isCopied
-                  ? "bg-white/10 text-[#F2F2EE]"
-                  : "text-[#F2F2EE] loupe-btn-hover"
-              }`}
-            >
-              {isCopied ? (
-                <AnimatedCheckIcon key={`m-${copySeq}`} className="w-4 h-4" />
-              ) : (
-                <Link2 className="w-4 h-4" />
-              )}
-              <span className="leading-[1.3]">
-                {isCopied
-                  ? lang === "th"
-                    ? "คัดลอกแล้ว"
-                    : "Copied"
-                  : lang === "th"
-                  ? "คัดลอกลิงก์"
-                  : "Copy Link"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={showInfo ? 0 : -1}
-              onClick={() => {
-                triggerHaptic("light");
-                setShowInfo(false);
-                onClose();
-              }}
-              className="min-h-[58px] px-2 py-2 rounded-xl bg-[#222220] border border-white/[0.08] text-[#F2F2EE] flex flex-col items-center justify-center gap-1.5 text-[11.5px] font-medium cursor-pointer active:scale-[0.97] transition-transform"
-            >
-              <X className="w-4 h-4" />
-              <span className="leading-[1.3]">{lang === "th" ? "ปิดภาพ" : "Close"}</span>
-            </button>
-          </div>
-
-          {/* Scrollable Inset Frame Notes & Quiet Secondary Exposure */}
-          <div
-            style={{ touchAction: "pan-y" }}
-            className="flex-1 overflow-y-auto overscroll-contain px-4 pb-2 space-y-3"
-          >
-            {photo.subtitle && (
-              <p className="text-[12.5px] text-[#F2F2EE]/72 leading-[1.55] px-0.5">
-                {photo.subtitle}
-              </p>
-            )}
-
-            {/* Frame Notes Inset Group */}
-            <div className="border-y border-white/[0.08] py-2.5">
-              <h3 className="text-[12px] font-medium text-[#F2F2EE] pb-2">
-                {lang === "th" ? "รายละเอียดภาพ" : "Frame Notes"}
-              </h3>
-              <dl className="divide-y divide-white/[0.07] text-[12.5px]">
-                {frameDetailRows.map((row) => (
-                  <div key={row.key} className="py-2.5 last:pb-0.5 flex items-baseline justify-between gap-4">
-                    <dt className="text-[#8E8D88] shrink-0 leading-[1.45]">{row.label}</dt>
-                    <dd
-                      className={`text-right min-w-0 break-words leading-[1.45] text-[#F2F2EE] ${
-                        row.mono ? "font-mono text-[12px] tabular-nums" : ""
-                      }`}
-                    >
-                      {row.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {/* Quiet Secondary Exposure Note */}
-            <div className="py-2.5 flex items-baseline justify-between gap-4 text-[12px]">
-              <span className="text-[#8E8D88] shrink-0 leading-[1.45]">
-                {lang === "th" ? "แสงและสปีด" : "Exposure"}
-              </span>
-              <span className="font-mono tabular-nums text-[#8E8D88] text-right leading-[1.45]">
-                <span className="text-[#F2F2EE]">
-                  <span className="font-serif italic font-semibold mr-0.5">ƒ</span>/{apertureNumber}
-                </span>
-                <span className="text-white/25 mx-1.5" aria-hidden="true">·</span>
-                <span>{photo.specs.shutter}</span>
-                <span className="text-white/25 mx-1.5" aria-hidden="true">·</span>
-                <span>ISO {isoValue}</span>
-                {focalLengthDisplay && (
-                  <>
-                    <span className="text-white/25 mx-1.5" aria-hidden="true">·</span>
-                    <span>{focalLengthDisplay}</span>
-                  </>
-                )}
-              </span>
-            </div>
-          </div>
-        </section>
-      </div>
     </div>
   );
 }
