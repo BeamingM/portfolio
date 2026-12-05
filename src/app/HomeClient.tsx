@@ -49,7 +49,7 @@ function buildPortfolioUrl(
   return qs ? `/?${qs}` : "/";
 }
 
-export default function Home() {
+export default function Home({ collageSeed }: { collageSeed: number }) {
   const [activeSection, setActiveSection] = useState<string>("all");
   const [isAtelierOpen, setIsAtelierOpen] = useState<boolean>(false);
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoItem | null>(null);
@@ -294,6 +294,7 @@ export default function Home() {
         {/* 3-Mode Archival Exhibition Engine: Monograph | Contact Sheet | Archival Index */}
         <EditorialPhotobook
           items={displayedPhotos}
+          collageSeed={collageSeed}
           activeSection={activeSection}
           onSelectPhoto={handleModalSelectPhoto}
           onSelectSection={handleSelectSection}

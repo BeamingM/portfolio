@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import HomeClient from "./HomeClient";
 import { galleryItems } from "@/config/gallery";
 
@@ -38,6 +39,8 @@ export async function generateMetadata({
   };
 }
 
-export default function Page() {
-  return <HomeClient />;
+export default async function Page() {
+  await connection();
+  const collageSeed = Math.floor(Math.random() * 0x100000000);
+  return <HomeClient collageSeed={collageSeed} />;
 }

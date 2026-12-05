@@ -13,6 +13,7 @@ export type GalleryViewMode = "monograph";
 
 export interface EditorialPhotobookProps {
   items: PhotoItem[];
+  collageSeed: number;
   activeSection: string;
   onSelectPhoto?: (item: PhotoItem) => void;
   onSelectSection?: (sectionId: string) => void;
@@ -121,13 +122,6 @@ function summarizeChapterDate(photos: PhotoItem[]): string {
   return `${dates[0]} – ${dates[dates.length - 1]}`;
 }
 
-const COLLAGE_OPENERS = [
-  "personal-bangkok-dawn",
-  "personal-marsh-sunbreak",
-  "personal-11",
-  "psctu-finale-dancers",
-];
-
 export function groupPhotosBySeries(items: PhotoItem[]): NarrativeChapter[] {
   const grouped = new Map<string, PhotoItem[]>();
 
@@ -173,6 +167,7 @@ export function orderPhotosByNarrative(items: PhotoItem[]): PhotoItem[] {
 
 export default function EditorialPhotobook({
   items,
+  collageSeed,
   activeSection,
   onSelectPhoto,
   onSelectSection,
@@ -203,22 +198,18 @@ export default function EditorialPhotobook({
   );
 
   const collage = useMemo(() => {
-    const roundRobin: PhotoItem[] = [];
-    let i = 0;
-    while (chapters.some((c) => i < c.photos.length)) {
-      for (const c of chapters) {
-        if (i < c.photos.length) roundRobin.push(c.photos[i]);
-      }
-      i += 1;
-    }
+    const portraits = items.filter((photo) => photo.orientation === "portrait");
+    const landscapes = items.filter((photo) => photo.orientation === "landscape");
 
-    const prioritized = COLLAGE_OPENERS
-      .map((id) => roundRobin.find((photo) => photo.id === id))
-      .filter((photo): photo is PhotoItem => Boolean(photo));
-    const remaining = roundRobin.filter((photo) => !COLLAGE_OPENERS.includes(photo.id));
-    const sequence = [...prioritized, ...remaining];
-    const portraits = sequence.filter((photo) => photo.orientation === "portrait");
-    const landscapes = sequence.filter((photo) => photo.orientation === "landscape");
+    // Use the request's seed so the server and browser render the same layout.
+    let seed = collageSeed;
+    for (const group of [portraits, landscapes]) {
+      for (let index = group.length - 1; index > 0; index--) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const swapIndex = Math.floor((seed / 0x100000000) * (index + 1));
+        [group[index], group[swapIndex]] = [group[swapIndex], group[index]];
+      }
+    }
 
     const interleaved: PhotoItem[] = [];
     let pi = 0;
@@ -229,7 +220,7 @@ export default function EditorialPhotobook({
     }
 
     return interleaved;
-  }, [chapters]);
+  }, [items, collageSeed]);
 
   const balancedColumns = useMemo(() => {
     const cols: PhotoItem[][] = Array.from({ length: colCount }, () => []);
