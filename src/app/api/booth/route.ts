@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   BoothSession,
@@ -24,13 +24,6 @@ function isSafeHttpUrl(url: string): boolean {
 export async function POST(req: NextRequest) {
   try {
     const cloudEnabled = Boolean(process.env.BOOTH_BLOB_CONTAINER_URL);
-    if (cloudEnabled) {
-      const expected = Buffer.from(process.env.BOOTH_UPLOAD_KEY ?? "");
-      const provided = Buffer.from(req.headers.get("X-Booth-Upload-Key") ?? "");
-      if (!expected.length || provided.length !== expected.length || !timingSafeEqual(expected, provided)) {
-        return NextResponse.json({ ok: false, error: "Invalid booth upload key" }, { status: 401 });
-      }
-    }
     const rawText = await req.text();
     if (Buffer.byteLength(rawText, "utf8") > MAX_PAYLOAD_BYTES) {
       return NextResponse.json(

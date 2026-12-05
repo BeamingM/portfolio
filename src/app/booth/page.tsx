@@ -229,10 +229,7 @@ export default function BoothPage() {
     try {
       const res = await fetch("/api/booth", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Booth-Upload-Key": sessionStorage.getItem("booth-upload-key") ?? "",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(session),
       });
       if (!res.ok) return false;
