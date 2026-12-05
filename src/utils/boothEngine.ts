@@ -423,6 +423,10 @@ function renderCardToCanvas(
   return canvas;
 }
 
+export function previewStoryCard(frames: HTMLCanvasElement[], config: BoothConfig): string {
+  return renderCardToCanvas(frames, config, 270, 480).toDataURL("image/jpeg", 0.85);
+}
+
 function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(

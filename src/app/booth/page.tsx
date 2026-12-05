@@ -20,13 +20,15 @@ import {
   createSimulatedFrame,
   getDefaultBoothConfig,
   LAYOUT_OPTIONS,
+  previewStoryCard,
   renderStoryCard,
 } from "@/utils/boothEngine";
+import { FESTIVAL_FRAMES, type FestivalFrameId } from "@/utils/boothFestivals";
 import { generateClientCode, shareOrDownloadStory } from "@/utils/boothShare";
 import type { BoothSession } from "@/utils/boothStore";
 import { triggerHaptic } from "@/utils/haptics";
 
-type BoothPhase = "idle" | "capturing" | "rendering" | "result";
+type BoothPhase = "idle" | "capturing" | "choosing-frame" | "rendering" | "result";
 type UploadState = "uploading" | "uploaded" | "offline";
 
 const CONFIG_STORAGE_KEY = "chakarin-booth-config-v1";
@@ -99,6 +101,9 @@ export default function BoothPage() {
   const [flashActive, setFlashActive] = useState(false);
   const [frozenPreviewUrl, setFrozenPreviewUrl] = useState<string | null>(null);
 
+  const [draft, setDraft] = useState<{ frames: HTMLCanvasElement[]; config: BoothConfig } | null>(null);
+  const [framePreview, setFramePreview] = useState("");
+  const [frameError, setFrameError] = useState(false);
   const [activeSession, setActiveSession] = useState<BoothSession | null>(null);
   const [recentSessions, setRecentSessions] = useState<BoothSession[]>([]);
   const [pendingQueue, setPendingQueue] = useState<BoothSession[]>([]);
@@ -451,62 +456,12 @@ export default function BoothPage() {
       }
 
       if (isStale()) return;
-      // Preserve runTokenRef across the legitimate "capturing" -> "rendering" transition;
-      // only cancelToIdle(), onOpenSession(), or component unmount may invalidate it now.
       handedOffToRender = true;
-      // Stop camera immediately after final shot to keep device cool & save battery
       stopCameraStream();
-      setPhase("rendering");
-
-      let rendered;
-      try {
-        rendered = await renderStoryCard(capturedFrames, activeConfig);
-      } catch (err) {
-        console.error("[BOOTH_RENDER_ERROR]", err);
-        if (!isStale()) {
-          setPhase("idle");
-        }
-        return;
-      }
-      if (isStale()) return;
-
-      const code = generateClientCode();
-      const session: BoothSession = {
-        code,
-        imageDataUrl: rendered.dataUrl,
-        boomerangFrames: rendered.boomerangFrames,
-        eventTitle: activeConfig.eventTitle.trim() || "Chakarin Studio",
-        eventDate: activeConfig.eventDate.trim(),
-        addYoursUrl: activeConfig.addYoursUrl.trim() || undefined,
-        createdAt: Date.now(),
-      };
-
-      if (activeConfig.autoSaveLocal) {
-        const a = document.createElement("a");
-        a.href = rendered.dataUrl;
-        a.download = `chakarin-${code}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
-
-      setActiveSession(session);
-      setRecentSessions((prev) => {
-        const next = [session, ...prev.filter((s) => s.code !== session.code)].slice(0, 12);
-        persistRecentSessions(next);
-        return next;
-      });
-
-      setUploadStatusMap((prev) => ({ ...prev, [code]: "uploading" }));
-      setResetSecondsLeft(RESULT_AUTO_RESET_SEC);
-      setPhase("result");
-
-      // Background upload (UI never blocks on network speed)
-      const uploaded = await uploadSessionToServer(session);
-      if (!uploaded) {
-        setUploadStatusMap((prev) => ({ ...prev, [code]: "offline" }));
-        setPendingQueue((prev) => [...prev, session]);
-      }
+      setDraft({ frames: capturedFrames, config: activeConfig });
+      setFramePreview(previewStoryCard(capturedFrames, activeConfig));
+      setFrameError(false);
+      setPhase("choosing-frame");
     }
 
     runSequence();
@@ -521,8 +476,76 @@ export default function BoothPage() {
     cameraReady,
     isSimMode,
     stopCameraStream,
-    uploadSessionToServer,
   ]);
+
+  function selectFrame(festivalFrame?: FestivalFrameId) {
+    if (!draft) return;
+    const config = { ...draft.config, festivalFrame };
+    setDraft({ ...draft, config });
+    setFramePreview(previewStoryCard(draft.frames, config));
+    setFrameError(false);
+  }
+
+  async function confirmFrame() {
+    if (!draft || phase !== "choosing-frame") return;
+    const token = ++runTokenRef.current;
+    const isStale = () => runTokenRef.current !== token;
+    const { frames: capturedFrames, config: activeConfig } = draft;
+    setPhase("rendering");
+
+    let rendered;
+    try {
+      rendered = await renderStoryCard(capturedFrames, activeConfig);
+    } catch (err) {
+      console.error("[BOOTH_RENDER_ERROR]", err);
+      if (!isStale()) {
+        setFrameError(true);
+        setPhase("choosing-frame");
+      }
+      return;
+    }
+    if (isStale()) return;
+
+    const code = generateClientCode();
+    const session: BoothSession = {
+      code,
+      imageDataUrl: rendered.dataUrl,
+      boomerangFrames: rendered.boomerangFrames,
+      eventTitle: activeConfig.eventTitle.trim() || "Chakarin Studio",
+      eventDate: activeConfig.eventDate.trim(),
+      addYoursUrl: activeConfig.addYoursUrl.trim() || undefined,
+      createdAt: Date.now(),
+    };
+
+    if (activeConfig.autoSaveLocal) {
+      const a = document.createElement("a");
+      a.href = rendered.dataUrl;
+      a.download = `chakarin-${code}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    setDraft(null);
+    setFramePreview("");
+    setActiveSession(session);
+    setRecentSessions((prev) => {
+      const next = [session, ...prev.filter((s) => s.code !== session.code)].slice(0, 12);
+      persistRecentSessions(next);
+      return next;
+    });
+
+    setUploadStatusMap((prev) => ({ ...prev, [code]: "uploading" }));
+    setResetSecondsLeft(RESULT_AUTO_RESET_SEC);
+    setPhase("result");
+
+    // Background upload (UI never blocks on network speed)
+    const uploaded = await uploadSessionToServer(session);
+    if (!uploaded) {
+      setUploadStatusMap((prev) => ({ ...prev, [code]: "offline" }));
+      setPendingQueue((prev) => [...prev, session]);
+    }
+  }
 
   const startSession = useCallback(() => {
     if (settingsOpen || phase !== "idle") return;
@@ -544,6 +567,8 @@ export default function BoothPage() {
     setCameraError(null);
     setIsSimMode(false);
     setShareFeedback(null);
+    setDraft(null);
+    setFramePreview("");
     setPhase("idle");
   }, [clearBoothTimers, stopCameraStream]);
 
@@ -787,6 +812,39 @@ export default function BoothPage() {
         </div>
       )}
 
+      {phase === "choosing-frame" && draft && (
+        <section className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-5 pb-6 sm:flex-row sm:justify-center sm:gap-10">
+          <div className="w-[min(42vw,10rem)] shrink-0 sm:w-[min(35vw,32dvh,16rem)]">
+            <StoryCardPreview imageDataUrl={framePreview} alt="ตัวอย่างรูปพร้อมกรอบ" />
+          </div>
+          <div className="w-full max-w-xs space-y-3">
+            <h1 className="text-xl font-medium">เลือกกรอบรูป</h1>
+            <div className="grid grid-cols-2 gap-2" aria-label="กรอบรูป" role="group">
+              {[{ id: undefined, label: "กรอบเดิม", paper: "#F7F7F5" }, ...FESTIVAL_FRAMES].map((frame) => (
+                <button
+                  key={frame.id ?? "default"}
+                  type="button"
+                  aria-pressed={frame.id === draft.config.festivalFrame}
+                  onClick={() => selectFrame(frame.id)}
+                  className="flex min-h-11 items-center gap-2 rounded border border-[#48463F] px-2 text-left text-sm aria-pressed:border-[#F3E2C1] aria-pressed:bg-[#332F28]"
+                >
+                  <span className="size-3 shrink-0 rounded-full border border-white/40" style={{ background: frame.paper }} aria-hidden="true" />
+                  {frame.label}
+                </button>
+              ))}
+            </div>
+            {frameError && <p role="alert" className="text-sm text-[#F0AA97]">จัดรูปไม่สำเร็จ ลองกดยืนยันอีกครั้ง</p>}
+            <button
+              type="button"
+              onClick={confirmFrame}
+              className="min-h-11 w-full rounded bg-[#F7F7F5] px-4 py-2 font-medium text-[#141413]"
+            >
+              ใช้กรอบนี้
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* PHASE 3: Rendering */}
       {phase === "rendering" && (
         <div className="flex flex-1 items-center justify-center px-6">
@@ -877,6 +935,8 @@ export default function BoothPage() {
           clearBoothTimers();
           stopCameraStream();
           setFlashActive(false);
+          setDraft(null);
+          setFramePreview("");
           setActiveSession(session);
           setResetSecondsLeft(RESULT_AUTO_RESET_SEC);
           setShareFeedback(null);
