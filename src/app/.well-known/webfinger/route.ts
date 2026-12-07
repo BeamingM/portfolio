@@ -10,6 +10,7 @@ export async function GET(request: Request) {
       aliases: [
         "https://chakarin.pics",
         "https://bsky.app/profile/chakarin.pics",
+        "https://www.threads.net/@beamingmotion",
       ],
       links: [
         {
@@ -21,6 +22,11 @@ export async function GET(request: Request) {
           rel: "http://webfinger.net/rel/profile-page",
           type: "text/html",
           href: "https://bsky.app/profile/chakarin.pics",
+        },
+        {
+          rel: "http://webfinger.net/rel/profile-page",
+          type: "text/html",
+          href: "https://www.threads.net/@beamingmotion",
         },
         {
           rel: "self",

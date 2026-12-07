@@ -110,6 +110,9 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
+  other: {
+    "fediverse:creator": "@beamingmotion@threads.net",
+  },
 };
 
 export const viewport = {
