@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import GuestPhotoClient from "./GuestPhotoClient";
-import { getBoothSession } from "@/utils/boothStore";
+import { getBoothSession, isValidBoothCode } from "@/utils/boothStore";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   robots: {
     index: false,
     follow: false,
+    nocache: true,
     noimageindex: true,
   },
 };
@@ -19,10 +21,8 @@ export default async function GuestPhotoPage(context: {
   params: Promise<{ code: string }>;
 }) {
   const { code } = await context.params;
-  const cleanCode = (code || "").trim().toLowerCase();
-  const initialSession = /^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)$/.test(cleanCode)
-    ? await getBoothSession(cleanCode)
-    : null;
+  if (!isValidBoothCode(code)) notFound();
 
-  return <GuestPhotoClient code={cleanCode} initialSession={initialSession} />;
+  const initialSession = await getBoothSession(code).catch(() => null);
+  return <GuestPhotoClient code={code} initialSession={initialSession} />;
 }

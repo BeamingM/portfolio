@@ -64,10 +64,18 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/p/:code",
+        source: "/:delivery(p|booth)/:code",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, noimageindex" },
           { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/api/booth/:code?",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, noimageindex" },
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },

@@ -1,4 +1,4 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -16,6 +16,7 @@ export interface BoothSession {
   boomerangFrames?: string[];
   eventTitle: string;
   eventDate: string;
+  filter?: string;
   addYoursUrl?: string;
   createdAt: number;
 }
@@ -24,11 +25,11 @@ const MAX_RING_SESSIONS = 60;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const CACHE_DIR = "/tmp/chakarin-booth-cache";
 const RESOLVED_CACHE_DIR = path.resolve(CACHE_DIR);
-const VALID_CODE_REGEX = /^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)$/;
+const LOCAL_CODE_REGEX = /^[a-f0-9]{32}$/;
 const VALID_CACHE_FILE_REGEX = /^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)\.json$/;
 
 function getSessionFilePath(normalizedCode: string): string {
-  if (!VALID_CODE_REGEX.test(normalizedCode)) {
+  if (!LOCAL_CODE_REGEX.test(normalizedCode)) {
     throw new Error("Invalid booth session code");
   }
   const resolved = path.resolve(RESOLVED_CACHE_DIR, `${normalizedCode}.json`);
@@ -80,7 +81,7 @@ function pruneLocalStore(): void {
   for (const [key, session] of ring.entries()) {
     if (now - session.createdAt > SESSION_TTL_MS) {
       ring.delete(key);
-      if (VALID_CODE_REGEX.test(key)) {
+      if (LOCAL_CODE_REGEX.test(key)) {
         try {
           unlinkSync(getSessionFilePath(key));
         } catch {
@@ -95,7 +96,7 @@ function pruneLocalStore(): void {
     const oldestKey = ring.keys().next().value;
     if (!oldestKey) break;
     ring.delete(oldestKey);
-    if (VALID_CODE_REGEX.test(oldestKey)) {
+    if (LOCAL_CODE_REGEX.test(oldestKey)) {
       try {
         unlinkSync(getSessionFilePath(oldestKey));
       } catch {
@@ -149,10 +150,27 @@ function pruneLocalStore(): void {
   }
 }
 
-export function signBoothCode(code: string): string {
+function signBoothCode(code: string): string {
   const secret = process.env.BOOTH_UPLOAD_KEY;
   if (!secret) throw new Error("Missing booth upload key");
   return code + createHmac("sha256", secret).update("guest:" + code).digest("hex").slice(0, 32);
+}
+
+export function isValidBoothCode(code: string): boolean {
+  if (!process.env.BOOTH_BLOB_CONTAINER_URL) return LOCAL_CODE_REGEX.test(code);
+  if (!/^[a-f0-9]{64}$/.test(code) || !process.env.BOOTH_UPLOAD_KEY) return false;
+  const signed = signBoothCode(code.slice(0, 32));
+  return timingSafeEqual(Buffer.from(signed), Buffer.from(code));
+}
+
+export function createBoothCode(sessionContent: string): string {
+  const secret = process.env.BOOTH_UPLOAD_KEY;
+  if (!process.env.BOOTH_BLOB_CONTAINER_URL) return randomBytes(16).toString("hex");
+  if (!secret) throw new Error("Missing booth upload key");
+
+  // Bind cloud retries to the complete upload without signing a caller-chosen code.
+  const code = createHmac("sha256", secret).update("upload:" + sessionContent).digest("hex").slice(0, 32);
+  return signBoothCode(code);
 }
 
 function boothBlobUrl(code: string): URL | null {
@@ -174,16 +192,11 @@ async function readBoothBlob(url: URL): Promise<BoothSession | null> {
 }
 
 export async function saveBoothSession(session: BoothSession): Promise<void> {
-  const normalizedCode =
-    typeof session.code === "string" ? session.code.trim().toLowerCase() : "";
-  if (!VALID_CODE_REGEX.test(normalizedCode)) {
+  const entry = session;
+  const normalizedCode = entry.code;
+  if (!isValidBoothCode(normalizedCode)) {
     throw new Error("Invalid booth session code");
   }
-
-  const entry: BoothSession = {
-    ...session,
-    code: normalizedCode,
-  };
 
   const blobUrl = boothBlobUrl(normalizedCode);
   if (blobUrl) {
@@ -194,6 +207,7 @@ export async function saveBoothSession(session: BoothSession): Promise<void> {
         "Content-Type": "application/json",
         "If-None-Match": "*",
         "x-ms-blob-type": "BlockBlob",
+        "x-ms-blob-cache-control": "private, no-store",
       },
       body,
       signal: AbortSignal.timeout(8000),
@@ -250,13 +264,18 @@ export async function saveBoothSession(session: BoothSession): Promise<void> {
   }
 }
 
-export async function getBoothSession(code: string): Promise<BoothSession | null> {
-  const normalizedCode = typeof code === "string" ? code.trim().toLowerCase() : "";
-  if (!VALID_CODE_REGEX.test(normalizedCode)) {
-    return null;
-  }
+export async function getBoothSession(normalizedCode: string): Promise<BoothSession | null> {
+  if (!isValidBoothCode(normalizedCode)) return null;
 
   const now = Date.now();
+  const blobUrl = boothBlobUrl(normalizedCode);
+  if (blobUrl) {
+    const session = await readBoothBlob(blobUrl);
+    return session && session.code === normalizedCode && now - session.createdAt <= SESSION_TTL_MS
+      ? session
+      : null;
+  }
+
   const ring = getMemoryRing();
 
   const memHit = ring.get(normalizedCode);
@@ -272,25 +291,13 @@ export async function getBoothSession(code: string): Promise<BoothSession | null
   if (existsSync(filePath)) {
     try {
       const parsed = JSON.parse(readFileSync(filePath, "utf8")) as BoothSession;
-      if (now - parsed.createdAt <= SESSION_TTL_MS) {
+      if (parsed.code === normalizedCode && now - parsed.createdAt <= SESSION_TTL_MS) {
         ring.set(normalizedCode, parsed);
         return parsed;
       }
       unlinkSync(filePath);
     } catch {
       // Ignore corrupt cache file
-    }
-  }
-
-  if (normalizedCode.length === 64 && process.env.BOOTH_BLOB_CONTAINER_URL) {
-    const signed = signBoothCode(normalizedCode.slice(0, 32));
-    if (!timingSafeEqual(Buffer.from(signed), Buffer.from(normalizedCode))) return null;
-    const blobUrl = boothBlobUrl(normalizedCode);
-    if (blobUrl) {
-      const session = await readBoothBlob(blobUrl);
-      if (session && session.code === normalizedCode && now - session.createdAt <= SESSION_TTL_MS) {
-        return session;
-      }
     }
   }
 
@@ -309,8 +316,10 @@ export async function getBoothSession(code: string): Promise<BoothSession | null
         const payload = (await res.json()) as { result?: string | null };
         if (payload.result) {
           const parsed = JSON.parse(payload.result) as BoothSession;
-          ring.set(normalizedCode, parsed);
-          return parsed;
+          if (parsed.code === normalizedCode && now - parsed.createdAt <= SESSION_TTL_MS) {
+            ring.set(normalizedCode, parsed);
+            return parsed;
+          }
         }
       }
     } catch {
@@ -319,9 +328,4 @@ export async function getBoothSession(code: string): Promise<BoothSession | null
   }
 
   return null;
-}
-
-export function getRingBufferCount(): number {
-  pruneLocalStore();
-  return getMemoryRing().size;
 }

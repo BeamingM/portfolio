@@ -628,7 +628,6 @@ export default function BoothPage() {
       const outcome = await shareOrDownloadStory({
         dataUrl: activeSession.imageDataUrl,
         boomerangFrames: activeSession.boomerangFrames,
-        code: activeSession.code,
         title: activeSession.eventTitle,
       });
       if (outcome === "shared") {

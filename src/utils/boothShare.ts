@@ -14,14 +14,12 @@ export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 export interface ShareStoryOptions {
   dataUrl: string;
   boomerangFrames?: string[];
-  code: string;
   title?: string;
 }
 
 export async function shareOrDownloadStory({
   dataUrl,
   boomerangFrames,
-  code,
   title,
 }: ShareStoryOptions): Promise<"shared" | "downloaded" | "cancelled"> {
   let blob: Blob | null = null;
@@ -38,10 +36,22 @@ export async function shareOrDownloadStory({
   }
 
   if (!blob) {
-    blob = await dataUrlToBlob(dataUrl);
+    const raster = /^data:image\/(jpeg|jpg|png|webp);base64,/i.exec(dataUrl);
+    if (raster) {
+      // Keep file preparation synchronous so mobile Web Share can use the tap.
+      const format = raster[1].toLowerCase();
+      ext = format === "jpeg" ? "jpg" : format;
+      mime = ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+      const bytes = Uint8Array.from(atob(dataUrl.slice(raster[0].length)), (char) =>
+        char.charCodeAt(0)
+      );
+      blob = new Blob([bytes], { type: mime });
+    } else {
+      blob = await dataUrlToBlob(dataUrl);
+    }
   }
 
-  const filename = `chakarin-${code}.${ext}`;
+  const filename = `chakarin-studio.${ext}`;
   const file = new File([blob], filename, { type: mime });
 
   if (

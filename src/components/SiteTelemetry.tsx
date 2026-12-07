@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 export default function SiteTelemetry() {
   const pathname = usePathname();
-  if (!pathname || pathname === "/booth" || pathname.startsWith("/p/")) return null;
+  if (!pathname || pathname === "/booth" || pathname.startsWith("/booth/") || pathname.startsWith("/p/")) return null;
   return (
     <>
       <Analytics />

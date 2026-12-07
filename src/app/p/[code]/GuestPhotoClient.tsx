@@ -103,11 +103,10 @@ export default function GuestPhotoClient({
       const outcome = await shareOrDownloadStory({
         dataUrl: session.imageDataUrl,
         boomerangFrames: session.boomerangFrames,
-        code: session.code,
         title: session.eventTitle,
       });
       if (outcome === "shared" || outcome === "downloaded") {
-        setSavedLabel("บันทึกเรียบร้อย");
+        setSavedLabel(outcome === "shared" ? "ส่งออกแล้ว" : "เริ่มดาวน์โหลดแล้ว");
         savedTimerRef.current = window.setTimeout(() => {
           savedTimerRef.current = null;
           setSavedLabel(null);
@@ -118,6 +117,7 @@ export default function GuestPhotoClient({
     }
   };
 
+  const filmLook = session?.filter?.trim();
   const isBoomerang = Boolean(session?.boomerangFrames && session.boomerangFrames.length > 1);
   const saveStatusText = saving
     ? isBoomerang
@@ -130,7 +130,7 @@ export default function GuestPhotoClient({
       id="main-content"
       className="min-h-dvh bg-[#F7F7F5] text-[#161615] flex flex-col justify-between px-5 py-8 sm:px-8"
     >
-      <header className="mx-auto flex w-full max-w-md items-center justify-between">
+      <header className="mx-auto flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Link
           href="/"
           className="text-sm font-bold tracking-tight text-[#161615] uppercase"
@@ -138,7 +138,15 @@ export default function GuestPhotoClient({
           CHAKARIN L.
         </Link>
         {session ? (
-          <span className="text-xs text-[#66625B]">{session.eventTitle}</span>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="break-words text-xs text-[#66625B]">{session.eventTitle}</span>
+            {filmLook && filmLook.toLowerCase() !== "original" ? (
+              <span className="max-w-full break-words rounded-full border border-[#DDD8CE] px-2 py-0.5 text-[11px] text-[#66625B]">
+                <span className="sr-only">Film Look: </span>
+                {filmLook}
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </header>
 

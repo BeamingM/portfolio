@@ -1,11 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   BoothSession,
-  getBoothSession,
-  getRingBufferCount,
+  createBoothCode,
   saveBoothSession,
-  signBoothCode,
 } from "@/utils/boothStore";
 
 const MAX_PAYLOAD_BYTES = 3_800_000;
@@ -23,7 +20,6 @@ function isSafeHttpUrl(url: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    const cloudEnabled = Boolean(process.env.BOOTH_BLOB_CONTAINER_URL);
     const rawText = await req.text();
     if (Buffer.byteLength(rawText, "utf8") > MAX_PAYLOAD_BYTES) {
       return NextResponse.json(
@@ -87,20 +83,10 @@ export async function POST(req: NextRequest) {
         ? body.createdAt
         : now;
 
-    const rawCode = typeof body.code === "string" ? body.code.trim().toLowerCase() : "";
-    const candidate = /^[a-f0-9]{32}$/.test(rawCode) ? rawCode : randomBytes(16).toString("hex");
-    let code = cloudEnabled ? signBoothCode(candidate) : candidate;
-    const existing = await getBoothSession(code);
-    if (existing && existing.createdAt !== incomingCreatedAt) {
-      const replacement = randomBytes(16).toString("hex");
-      code = cloudEnabled ? signBoothCode(replacement) : replacement;
-    }
-
     const addYoursRaw = typeof body.addYoursUrl === "string" ? body.addYoursUrl.trim() : "";
     const addYoursUrl = addYoursRaw && isSafeHttpUrl(addYoursRaw) ? addYoursRaw : undefined;
 
-    const session: BoothSession = {
-      code,
+    const content: Omit<BoothSession, "code"> = {
       imageDataUrl: body.imageDataUrl,
       boomerangFrames,
       eventTitle:
@@ -111,18 +97,18 @@ export async function POST(req: NextRequest) {
         typeof body.eventDate === "string" && body.eventDate.trim()
           ? body.eventDate.trim().slice(0, 40)
           : "",
+      filter: typeof body.filter === "string" ? body.filter.trim().slice(0, 80) || undefined : undefined,
       addYoursUrl,
       createdAt: incomingCreatedAt,
     };
 
-    if (!existing || JSON.stringify(existing) !== JSON.stringify(session)) {
-      await saveBoothSession(session);
-    }
+    const nonce = typeof body.code === "string" ? body.code.slice(0, 64) : "";
+    const code = createBoothCode(JSON.stringify({ nonce, ...content }));
+    await saveBoothSession({ code, ...content });
 
     return NextResponse.json({
       ok: true,
-      code: session.code,
-      ringCount: getRingBufferCount(),
+      code,
     });
   } catch (err) {
     console.error("[BOOTH_POST_ERROR]", err);

@@ -1,38 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBoothSession } from "@/utils/boothStore";
+import { getBoothSession, isValidBoothCode } from "@/utils/boothStore";
 
 export const dynamic = "force-dynamic";
+
+const headers = {
+  "Cache-Control": "private, no-store",
+  "X-Robots-Tag": "noindex, nofollow, noarchive, noimageindex",
+  "Referrer-Policy": "no-referrer",
+};
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ code: string }> }
 ) {
   const { code } = await context.params;
-  const cleanCode = (code || "").trim().toLowerCase();
-
-  if (!/^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)$/.test(cleanCode)) {
+  if (!isValidBoothCode(code)) {
     return NextResponse.json(
       { ok: false, pending: false, error: "Invalid code" },
-      { status: 400 }
+      { status: 400, headers }
     );
   }
 
-  const session = await getBoothSession(cleanCode);
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, pending: true },
-      {
-        status: 404,
-        headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive, noimageindex" },
-      }
-    );
-  }
-
-  return NextResponse.json(
-    { ok: true, session },
-    {
-      status: 200,
-      headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive, noimageindex" },
+  try {
+    const session = await getBoothSession(code);
+    if (!session) {
+      return NextResponse.json({ ok: false, pending: true }, { status: 404, headers });
     }
-  );
+    return NextResponse.json({ ok: true, session }, { headers });
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Unable to load photo session" },
+      { status: 503, headers }
+    );
+  }
 }
