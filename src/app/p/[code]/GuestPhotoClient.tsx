@@ -8,6 +8,25 @@ import StoryCardPreview from "@/components/booth/StoryCardPreview";
 import { shareOrDownloadStory } from "@/utils/boothShare";
 import type { BoothSession } from "@/utils/boothStore";
 
+const ALLOWED_INSTAGRAM_HOSTS = new Set([
+  "instagram.com",
+  "www.instagram.com",
+  "m.instagram.com",
+  "ig.me",
+]);
+
+function isSafeInstagramUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== "443") return false;
+    return ALLOWED_INSTAGRAM_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 interface GuestPhotoClientProps {
   code: string;
   initialSession: BoothSession | null;
@@ -188,7 +207,7 @@ export default function GuestPhotoClient({
                 {saveStatusText}
               </span>
 
-              {session.addYoursUrl ? (
+              {session.addYoursUrl && isSafeInstagramUrl(session.addYoursUrl) ? (
                 <a
                   href={session.addYoursUrl}
                   target="_blank"

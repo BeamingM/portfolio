@@ -312,7 +312,7 @@ export default function EditorialPhotobook({
                     photo={photo}
                     variant="masonry"
                     showCaption={false}
-                    priority={colIdx < 4 && idx === 0}
+                    priority={colIdx < 2 && idx === 0}
                     isTransitioning={
                       !isModalOpen && transitioningPhotoId === photo.id
                     }

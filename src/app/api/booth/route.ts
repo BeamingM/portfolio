@@ -7,12 +7,21 @@ import {
 
 const MAX_PAYLOAD_BYTES = 3_800_000;
 const RASTER_DATA_URL_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,/i;
-const CREATED_AT_WINDOW_MS = 86_400_000;
 
-function isSafeHttpUrl(url: string): boolean {
+const ALLOWED_INSTAGRAM_HOSTS = new Set([
+  "instagram.com",
+  "www.instagram.com",
+  "m.instagram.com",
+  "ig.me",
+]);
+
+function isSafeInstagramUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "instagram:";
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== "443") return false;
+    return ALLOWED_INSTAGRAM_HOSTS.has(parsed.hostname.toLowerCase());
   } catch {
     return false;
   }
@@ -76,15 +85,8 @@ export async function POST(req: NextRequest) {
     }
 
     const now = Date.now();
-    const incomingCreatedAt =
-      typeof body.createdAt === "number" &&
-      Number.isFinite(body.createdAt) &&
-      Math.abs(now - body.createdAt) < CREATED_AT_WINDOW_MS
-        ? body.createdAt
-        : now;
-
     const addYoursRaw = typeof body.addYoursUrl === "string" ? body.addYoursUrl.trim() : "";
-    const addYoursUrl = addYoursRaw && isSafeHttpUrl(addYoursRaw) ? addYoursRaw : undefined;
+    const addYoursUrl = addYoursRaw && isSafeInstagramUrl(addYoursRaw) ? addYoursRaw : undefined;
 
     const content: Omit<BoothSession, "code"> = {
       imageDataUrl: body.imageDataUrl,
@@ -99,7 +101,7 @@ export async function POST(req: NextRequest) {
           : "",
       filter: typeof body.filter === "string" ? body.filter.trim().slice(0, 80) || undefined : undefined,
       addYoursUrl,
-      createdAt: incomingCreatedAt,
+      createdAt: now,
     };
 
     const nonce = typeof body.code === "string" ? body.code.slice(0, 64) : "";

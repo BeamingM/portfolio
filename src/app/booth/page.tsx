@@ -33,6 +33,8 @@ type UploadState = "uploading" | "uploaded" | "offline";
 
 const CONFIG_STORAGE_KEY = "chakarin-booth-config-v1";
 const SESSIONS_STORAGE_KEY = "chakarin-booth-recent-v1";
+const UPLOADED_CODES_STORAGE_KEY = "chakarin-booth-uploaded-codes-v1";
+const SESSION_TTL_MS = 7 * 86_400_000;
 const RESULT_AUTO_RESET_SEC = 35;
 
 function sleep(ms: number): Promise<void> {
@@ -72,12 +74,49 @@ function readStoredConfig(): BoothConfig | null {
   }
 }
 
+function readStoredUploadedCodes(): Set<string> {
+  try {
+    const raw = localStorage.getItem(UPLOADED_CODES_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((c): c is string => typeof c === "string" && c.length > 0));
+  } catch {
+    return new Set();
+  }
+}
+
+function recordUploadedCodes(codes: string[]): void {
+  try {
+    const current = readStoredUploadedCodes();
+    for (const c of codes) {
+      if (c) current.add(c);
+    }
+    const trimmed = Array.from(current).slice(-64);
+    localStorage.setItem(UPLOADED_CODES_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function readStoredSessions(): BoothSession[] {
   try {
     const savedRecent = localStorage.getItem(SESSIONS_STORAGE_KEY);
     if (!savedRecent) return [];
     const parsed = JSON.parse(savedRecent) as BoothSession[];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    const valid = parsed.filter(
+      (s) =>
+        s &&
+        typeof s.createdAt === "number" &&
+        Number.isFinite(s.createdAt) &&
+        now - s.createdAt <= SESSION_TTL_MS
+    );
+    if (valid.length !== parsed.length) {
+      persistRecentSessions(valid);
+    }
+    return valid;
   } catch {
     return [];
   }
@@ -155,7 +194,15 @@ export default function BoothPage() {
       const storedConfig = readStoredConfig();
       if (storedConfig) setConfig(storedConfig);
       const storedSessions = readStoredSessions();
-      if (storedSessions.length > 0) setRecentSessions(storedSessions);
+      if (storedSessions.length > 0) {
+        setRecentSessions(storedSessions);
+        const confirmed = readStoredUploadedCodes();
+        const initialStatuses: Record<string, UploadState> = {};
+        for (const s of storedSessions) {
+          initialStatuses[s.code] = confirmed.has(s.code) ? "uploaded" : "offline";
+        }
+        setUploadStatusMap((prev) => ({ ...initialStatuses, ...prev }));
+      }
     });
     return () => {
       active = false;
@@ -260,6 +307,7 @@ export default function BoothPage() {
           return next;
         });
       }
+      recordUploadedCodes([session.code, finalCode]);
       setUploadStatusMap((prev) => ({
         ...prev,
         [session.code]: "uploaded",
@@ -642,7 +690,7 @@ export default function BoothPage() {
   };
 
   const activeUploadState: UploadState | null = activeSession
-    ? uploadStatusMap[activeSession.code] || "uploaded"
+    ? uploadStatusMap[activeSession.code] || "offline"
     : null;
 
   return (
@@ -945,6 +993,7 @@ export default function BoothPage() {
           setRecentSessions([]);
           try {
             localStorage.removeItem(SESSIONS_STORAGE_KEY);
+            localStorage.removeItem(UPLOADED_CODES_STORAGE_KEY);
           } catch {
             // Ignore
           }
