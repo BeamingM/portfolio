@@ -26,8 +26,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Typecheck
+        run: npx next typegen && npx tsc --noEmit
+
       - name: Verify catalog and site invariants
         run: node scripts/verify-e2e.mjs
 
+      - name: Run core unit tests
+        run: node scripts/test-core.mjs
+
       - name: Build
-        run: npx next build --webpack
+        run: npm run build

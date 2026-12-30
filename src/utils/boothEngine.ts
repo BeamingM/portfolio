@@ -1,4 +1,11 @@
 import { drawFestivalFrame, festivalHeight, FESTIVAL_FRAMES, type FestivalFrameId } from "./boothFestivals";
+import type { BoothSession } from "./boothStore";
+
+export type BoothUploadState = "uploading" | "uploaded" | "offline" | "failed";
+
+export interface LocalBoothSession extends BoothSession {
+  thumbnailDataUrl?: string;
+}
 
 export type BoothFilterId = "natural" | "warm" | "mono" | "flash";
 export type BoothLayoutId = "three-frames" | "two-frames" | "boomerang";
@@ -455,8 +462,33 @@ export function previewStoryCard(frames: HTMLCanvasElement[], config: BoothConfi
   }
 }
 
+export function createThumbnailDataUrl(
+  sourceCanvas: HTMLCanvasElement,
+  maxWidth = 240,
+  maxHeight = 426
+): string {
+  const srcW = sourceCanvas.width;
+  const srcH = sourceCanvas.height;
+  if (srcW <= 0 || srcH <= 0) return "";
+  const scale = Math.min(1, maxWidth / srcW, maxHeight / srcH);
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
+  const thumbCanvas = document.createElement("canvas");
+  thumbCanvas.width = w;
+  thumbCanvas.height = h;
+  try {
+    const ctx = thumbCanvas.getContext("2d");
+    if (!ctx) return "";
+    ctx.drawImage(sourceCanvas, 0, 0, srcW, srcH, 0, 0, w, h);
+    return thumbCanvas.toDataURL("image/jpeg", 0.72);
+  } finally {
+    releaseCanvas(thumbCanvas);
+  }
+}
+
 export interface RenderedStoryResult {
   dataUrl: string;
+  thumbnailDataUrl?: string;
   boomerangFrames?: string[];
 }
 
@@ -474,8 +506,10 @@ export async function renderStoryCard(
 
   const mainCanvas = renderCardToCanvas(frames, config, 1080, 1920);
   let dataUrl: string;
+  let thumbnailDataUrl: string | undefined;
   try {
     dataUrl = mainCanvas.toDataURL("image/jpeg", 0.84);
+    thumbnailDataUrl = createThumbnailDataUrl(mainCanvas) || undefined;
   } finally {
     releaseCanvas(mainCanvas);
   }
@@ -491,10 +525,10 @@ export async function renderStoryCard(
         releaseCanvas(frameCanvas);
       }
     }
-    return { dataUrl, boomerangFrames };
+    return { dataUrl, thumbnailDataUrl, boomerangFrames };
   }
 
-  return { dataUrl };
+  return { dataUrl, thumbnailDataUrl };
 }
 
 /**

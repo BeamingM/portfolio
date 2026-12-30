@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { getContactEmail } from "@/config/gallery";
 import { useLanguage } from "@/context/LanguageContext";
 import { triggerHaptic } from "@/utils/haptics";
@@ -18,6 +19,7 @@ export default function SiteFooter({
   activeSection = "all",
   onSelectSection,
 }: SiteFooterProps) {
+  const pathname = usePathname();
   const { lang } = useLanguage();
   const [isEmailRevealed, setIsEmailRevealed] = useState(false);
   const [revealedEmail, setRevealedEmail] = useState("");
@@ -98,8 +100,9 @@ export default function SiteFooter({
             <ul className="space-y-2.5">
               <li>
                 <Link
-                  href="/"
+                  href="/#photos-archive"
                   onClick={(e) => handleSectionClick("all", e)}
+                  aria-current={pathname === "/" && activeSection === "all" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
                     activeSection === "all"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
@@ -113,6 +116,7 @@ export default function SiteFooter({
                 <Link
                   href="/?section=personal"
                   onClick={(e) => handleSectionClick("personal", e)}
+                  aria-current={pathname === "/" && activeSection === "personal" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
                     activeSection === "personal"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
@@ -126,6 +130,7 @@ export default function SiteFooter({
                 <Link
                   href="/?section=tu-photo"
                   onClick={(e) => handleSectionClick("tu-photo", e)}
+                  aria-current={pathname === "/" && activeSection === "tu-photo" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
                     activeSection === "tu-photo"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
@@ -139,6 +144,7 @@ export default function SiteFooter({
                 <Link
                   href="/?section=psctu"
                   onClick={(e) => handleSectionClick("psctu", e)}
+                  aria-current={pathname === "/" && activeSection === "psctu" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
                     activeSection === "psctu"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
@@ -161,17 +167,36 @@ export default function SiteFooter({
                 <Link
                   href="/"
                   onClick={() => triggerHaptic("light")}
-                  className="text-[#595854] hover:text-[#111110] transition-colors duration-[150ms]"
+                  aria-current={pathname === "/" ? "page" : undefined}
+                  className={`transition-colors duration-[150ms] ${
+                    pathname === "/"
+                      ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
+                      : "text-[#595854] hover:text-[#111110]"
+                  }`}
                 >
-                  {lang === "th" ? "หน้าแรก / แกลเลอรี" : "Home / Gallery"}
+                  {pathname === "/about" || pathname === "/now" ? (
+                    <>
+                      <span className="hidden sm:inline">
+                        {lang === "th" ? "กลับสู่แกลเลอรี" : "Back to Gallery"}
+                      </span>
+                      <span className="sm:hidden">
+                        {lang === "th" ? "แกลเลอรี" : "Gallery"}
+                      </span>
+                    </>
+                  ) : lang === "th" ? (
+                    "แกลเลอรี"
+                  ) : (
+                    "Gallery"
+                  )}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/about"
                   onClick={() => triggerHaptic("light")}
+                  aria-current={pathname === "/about" ? "page" : undefined}
                   className={`transition-colors duration-[150ms] ${
-                    activeSection === "about"
+                    pathname === "/about" || activeSection === "about"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
@@ -183,8 +208,9 @@ export default function SiteFooter({
                 <Link
                   href="/now"
                   onClick={() => triggerHaptic("light")}
+                  aria-current={pathname === "/now" ? "page" : undefined}
                   className={`transition-colors duration-[150ms] ${
-                    activeSection === "now"
+                    pathname === "/now" || activeSection === "now"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
@@ -196,7 +222,12 @@ export default function SiteFooter({
                 <Link
                   href="/booth"
                   onClick={() => triggerHaptic("light")}
-                  className="inline-flex items-center gap-1.5 text-[#595854] hover:text-[#111110] transition-colors duration-[150ms]"
+                  aria-current={pathname === "/booth" ? "page" : undefined}
+                  className={`inline-flex items-center gap-1.5 transition-colors duration-[150ms] ${
+                    pathname === "/booth"
+                      ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
+                      : "text-[#595854] hover:text-[#111110]"
+                  }`}
                 >
                   <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{lang === "th" ? "ตู้ถ่ายรูป" : "Photo Booth"}</span>
@@ -271,7 +302,7 @@ export default function SiteFooter({
                   className="inline-flex items-center gap-2 text-[#595854] hover:text-[#111110] transition-colors duration-[150ms]"
                 >
                   <Instagram className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>@beamingmotion</span>
+                  <span>Instagram @beamingmotion</span>
                 </a>
               </li>
               <li>
@@ -283,7 +314,7 @@ export default function SiteFooter({
                   className="inline-flex items-center gap-2 text-[#595854] hover:text-[#111110] transition-colors duration-[150ms]"
                 >
                   <TwitterXIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>X (@beamingmotion)</span>
+                  <span>X @beamingmotion</span>
                 </a>
               </li>
             </ul>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Download, RefreshCw } from "lucide-react";
+import { Check, Download, Loader2, RefreshCw } from "lucide-react";
 import { Instagram } from "@/components/SocialIcons";
 import StoryCardPreview from "@/components/booth/StoryCardPreview";
 import { renderBoomerangVideoBlob } from "@/utils/boothEngine";
@@ -32,12 +32,12 @@ type GuestStatus = "ready" | "pending" | "not-found" | "timeout" | "error";
 
 interface GuestPhotoClientProps {
   code: string;
-  initialSession: BoothSession | null;
+  initialSession?: BoothSession | null;
 }
 
 export default function GuestPhotoClient({
   code,
-  initialSession,
+  initialSession = null,
 }: GuestPhotoClientProps) {
   const [session, setSession] = useState<BoothSession | null>(initialSession);
   const [status, setStatus] = useState<GuestStatus>(
@@ -273,10 +273,14 @@ export default function GuestPhotoClient({
           </>
         ) : status === "pending" ? (
           <div
-            className="space-y-3 py-16 text-center"
+            className="flex flex-col items-center space-y-3 py-16 text-center"
             role="status"
             aria-live="polite"
           >
+            <Loader2
+              className="h-5 w-5 text-[#66625B] motion-safe:animate-spin"
+              aria-hidden="true"
+            />
             <h1 className="text-base font-medium text-[#161615]">
               กำลังรับรูปจากกล้อง รอสักครู่…
             </h1>

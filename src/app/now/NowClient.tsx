@@ -65,9 +65,9 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
             <span className="sm:hidden">Gallery</span>
           </Link>
 
-          <Link href="/" onClick={() => triggerHaptic("light")} className="cursor-pointer min-w-0">
+          <div className="min-w-0">
             <BrandMark collapseSecondary={true} />
-          </Link>
+          </div>
 
           <button
             type="button"

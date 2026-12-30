@@ -4,11 +4,12 @@ import { useEffect, useRef } from "react";
 import { RefreshCw, Trash2, X } from "lucide-react";
 import {
   BoothConfig,
+  BoothUploadState,
   FILTER_OPTIONS,
   LAYOUT_OPTIONS,
+  LocalBoothSession,
 } from "@/utils/boothEngine";
 import { FESTIVAL_FRAMES } from "@/utils/boothFestivals";
-import type { BoothSession } from "@/utils/boothStore";
 
 export interface CameraDeviceOption {
   deviceId: string;
@@ -24,8 +25,10 @@ interface HostSettingsDrawerProps {
   selectedCameraId: string;
   onSelectCamera: (id: string) => void;
   onRefreshCameras: () => void;
-  recentSessions: BoothSession[];
-  onOpenSession: (session: BoothSession) => void;
+  recentSessions: LocalBoothSession[];
+  uploadStatusMap: Record<string, BoothUploadState>;
+  onRetryUpload: (session: LocalBoothSession) => void;
+  onOpenSession: (session: LocalBoothSession) => void;
   onClearRecent: () => void;
   pendingUploadCount: number;
 }
@@ -40,6 +43,8 @@ export default function HostSettingsDrawer({
   onSelectCamera,
   onRefreshCameras,
   recentSessions,
+  uploadStatusMap,
+  onRetryUpload,
   onOpenSession,
   onClearRecent,
   pendingUploadCount,
@@ -155,7 +160,7 @@ export default function HostSettingsDrawer({
               <button
                 type="button"
                 onClick={onRefreshCameras}
-                className="inline-flex items-center gap-1.5 text-xs text-[#A39F96] transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-[#F7F7F5] enabled:active:scale-[0.96]"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs text-[#A39F96] transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-[#F7F7F5] enabled:active:scale-[0.96]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>รีเฟรช</span>
@@ -181,7 +186,7 @@ export default function HostSettingsDrawer({
                 type="checkbox"
                 checked={config.mirrorPreview}
                 onChange={(e) => onUpdateConfig({ mirrorPreview: e.target.checked })}
-                className="h-4 w-4 accent-[#F7F7F5]"
+                className="h-6 w-6 accent-[#F7F7F5]"
               />
             </label>
           </section>
@@ -201,7 +206,7 @@ export default function HostSettingsDrawer({
                 onChange={(e) => onUpdateConfig({ eventTitle: e.target.value })}
                 placeholder="เช่น TU Photo Exhibition"
                 maxLength={60}
-                className="w-full rounded-md border border-[#2E2E2B] bg-[#141413] px-3 py-2 text-base sm:text-sm text-[#F7F7F5] placeholder:text-[#6E6B64] focus:border-[#F7F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9500]"
+                className="w-full rounded-md border border-[#2E2E2B] bg-[#141413] px-3 py-2 text-base sm:text-sm text-[#F7F7F5] placeholder:text-[#9A968D] focus:border-[#F7F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9500]"
               />
             </div>
             <div className="space-y-1.5">
@@ -216,7 +221,7 @@ export default function HostSettingsDrawer({
                 onChange={(e) => onUpdateConfig({ eventDate: e.target.value })}
                 placeholder="14 November 2026"
                 maxLength={40}
-                className="w-full rounded-md border border-[#2E2E2B] bg-[#141413] px-3 py-2 text-base sm:text-sm text-[#F7F7F5] placeholder:text-[#6E6B64] focus:border-[#F7F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9500]"
+                className="w-full rounded-md border border-[#2E2E2B] bg-[#141413] px-3 py-2 text-base sm:text-sm text-[#F7F7F5] placeholder:text-[#9A968D] focus:border-[#F7F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9500]"
               />
             </div>
             <div className="space-y-1.5">
@@ -230,7 +235,7 @@ export default function HostSettingsDrawer({
                 value={config.addYoursUrl}
                 onChange={(e) => onUpdateConfig({ addYoursUrl: e.target.value })}
                 placeholder="https://www.instagram.com/stories/…"
-                className="w-full rounded-md border border-[#2E2E2B] bg-[#141413] px-3 py-2 text-base sm:text-sm text-[#F7F7F5] placeholder:text-[#6E6B64] focus:border-[#F7F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9500]"
+                className="w-full rounded-md border border-[#2E2E2B] bg-[#141413] px-3 py-2 text-base sm:text-sm text-[#F7F7F5] placeholder:text-[#9A968D] focus:border-[#F7F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9500]"
               />
             </div>
           </section>
@@ -408,35 +413,47 @@ export default function HostSettingsDrawer({
                 type="checkbox"
                 checked={config.autoSaveLocal}
                 onChange={(e) => onUpdateConfig({ autoSaveLocal: e.target.checked })}
-                className="h-4 w-4 accent-[#F7F7F5]"
+                className="h-6 w-6 accent-[#F7F7F5]"
               />
             </label>
           </section>
 
           {/* Recent Local Sessions */}
           <section className="space-y-3 border-t border-[#2A2A27] pt-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-medium text-[#F7F7F5]">
-                  ภาพล่าสุดในเครื่อง
-                </h3>
-                {pendingUploadCount > 0 && (
-                  <p className="text-xs tabular-nums text-[#A39F96]">
-                    รอส่งขึ้นเว็บ {pendingUploadCount} รายการ
-                  </p>
-                )}
-              </div>
-              {recentSessions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onClearRecent}
-                  className="inline-flex items-center gap-1 text-xs text-[#A39F96] transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-[#F7F7F5] enabled:active:scale-[0.96]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>ล้างรายการ</span>
-                </button>
-              )}
-            </div>
+            {(() => {
+              const failedUploadCount = recentSessions.filter(
+                (item) => uploadStatusMap[item.code] === "failed"
+              ).length;
+              return (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-medium text-[#F7F7F5]">
+                      ภาพล่าสุดในเครื่อง
+                    </h3>
+                    {pendingUploadCount > 0 && (
+                      <p className="text-xs tabular-nums text-[#F6C86E]">
+                        รอส่งขึ้นเว็บ {pendingUploadCount} รายการ
+                      </p>
+                    )}
+                    {failedUploadCount > 0 && (
+                      <p className="text-xs tabular-nums text-[#FFB4AB]">
+                        ส่งไม่สำเร็จ {failedUploadCount} รายการ
+                      </p>
+                    )}
+                  </div>
+                  {recentSessions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={onClearRecent}
+                      className="inline-flex min-h-8 items-center gap-1 rounded px-2 text-xs text-[#A39F96] transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-[#F7F7F5] enabled:active:scale-[0.96]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>ล้างรายการ</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {recentSessions.length === 0 ? (
               <p className="text-xs text-[#8E8B82]">
@@ -444,28 +461,66 @@ export default function HostSettingsDrawer({
               </p>
             ) : (
               <div className="grid grid-cols-4 gap-2">
-                {recentSessions.map((item) => (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => {
-                      onOpenSession(item);
-                      handleClose();
-                    }}
-                    className="group relative aspect-[9/16] overflow-hidden rounded border border-[#2E2E2B] bg-[#141413] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96]"
-                    title={`เปิดภาพรหัส ${item.code}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.imageDataUrl}
-                      alt={`ภาพรหัส ${item.code}`}
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute inset-x-0 bottom-0 bg-black/65 py-0.5 text-center text-[10px] text-[#F7F7F5]">
-                      {item.code}
-                    </span>
-                  </button>
-                ))}
+                {recentSessions.map((item) => {
+                  const status = uploadStatusMap[item.code];
+                  const canRetry = status === "offline" || status === "failed";
+                  const statusBadge =
+                    status === "offline"
+                      ? { label: "รอส่ง", className: "bg-[#5A3E0A]/95 text-[#FFE5A3]" }
+                      : status === "failed"
+                      ? { label: "ไม่สำเร็จ", className: "bg-[#4A1717]/95 text-[#FFB4AB]" }
+                      : status === "uploading"
+                      ? { label: "กำลังส่ง", className: "bg-black/80 text-[#D6D3CB]" }
+                      : null;
+
+                  return (
+                    <div
+                      key={item.code}
+                      data-upload-status={status ?? "unknown"}
+                      className="space-y-1"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenSession(item);
+                          handleClose();
+                        }}
+                        className="group relative block aspect-[9/16] w-full overflow-hidden rounded border border-[#2E2E2B] bg-[#141413] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96]"
+                        title={`เปิดภาพรหัส ${item.code}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.thumbnailDataUrl || item.imageDataUrl}
+                          alt={`ภาพรหัส ${item.code}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                        {statusBadge ? (
+                          <span
+                            className={`absolute top-1 left-1 right-1 truncate rounded-sm px-1 py-0.5 text-center text-[10px] font-medium leading-tight ${statusBadge.className}`}
+                          >
+                            {statusBadge.label}
+                          </span>
+                        ) : null}
+                        <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-center text-[10px] tabular-nums text-[#F7F7F5]">
+                          {item.code}
+                        </span>
+                      </button>
+                      {canRetry ? (
+                        <button
+                          type="button"
+                          onClick={() => onRetryUpload(item)}
+                          aria-label={`ลองส่งใหม่ ${item.code}`}
+                          className="inline-flex min-h-7 w-full items-center justify-center gap-1 rounded border border-[#48463F] bg-[#141413] px-1 py-1 text-[10px] font-medium text-[#F7F7F5] transition-[border-color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-[#F7F7F5] hover:bg-[#262623] enabled:active:scale-[0.96]"
+                        >
+                          <RefreshCw className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                          <span>ลองส่งใหม่</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>

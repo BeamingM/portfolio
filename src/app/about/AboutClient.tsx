@@ -71,13 +71,9 @@ export default function AboutClient() {
           </Link>
 
           {/* Center Brand */}
-          <Link
-            href="/"
-            onClick={() => triggerHaptic("light")}
-            className="cursor-pointer min-w-0"
-          >
+          <div className="min-w-0">
             <BrandMark collapseSecondary={true} />
-          </Link>
+          </div>
 
           {/* Right Controls: Unified Icon-Only Menu Trigger */}
           <div className="flex items-center shrink-0">
@@ -354,7 +350,7 @@ export default function AboutClient() {
                   onClick={() => triggerHaptic("light")}
                   className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-[#111110] hover:text-[#9E4F00] transition-colors group"
                 >
-                  <span>{lang === "th" ? "เปิดไฟล์เรซูเม่ (PDF)" : "View Resume (PDF)"}</span>
+                  <span>{lang === "th" ? "เรซูเม่" : "Resume"}</span>
                   <ArrowUpRight
                     className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#9E4F00] transition-transform duration-[150ms] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     aria-hidden="true"

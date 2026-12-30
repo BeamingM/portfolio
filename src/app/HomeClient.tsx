@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { flushSync } from "react-dom";
 import TopNav from "@/components/TopNav";
 import EditorialPhotobook, {
+  buildCollageOrder,
   orderPhotosByNarrative,
 } from "@/components/EditorialPhotobook";
 import SiteFooter from "@/components/SiteFooter";
@@ -13,6 +14,7 @@ import { galleryItems, PhotoItem } from "@/config/gallery";
 import { triggerHaptic } from "@/utils/haptics";
 
 const VALID_SECTIONS = new Set(["all", "personal", "tu-photo", "psctu"]);
+const DEFAULT_HOME_TITLE = "CHAKARIN L. — Photographer based in Bangkok";
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (updateCallback: () => void) => {
@@ -54,6 +56,7 @@ function buildPortfolioUrl(
 }
 
 export default function Home({ collageSeed }: { collageSeed: number }) {
+  const [stableSeed] = useState(collageSeed);
   const [activeSection, setActiveSection] = useState<string>("all");
   const [isAtelierOpen, setIsAtelierOpen] = useState<boolean>(false);
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoItem | null>(null);
@@ -108,6 +111,19 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
     return orderPhotosByNarrative(filtered);
   }, [activeSection]);
 
+  // Freeze collage order using initial server seed so soft-nav never reshuffles mid-session
+  const collagePhotos = useMemo(
+    () => buildCollageOrder(displayedPhotos, stableSeed),
+    [displayedPhotos, stableSeed]
+  );
+
+  // Keep document.title synchronized immediately on open/navigate/Escape close
+  useEffect(() => {
+    document.title = selectedPhoto
+      ? `${selectedPhoto.series} — CHAKARIN L.`
+      : DEFAULT_HOME_TITLE;
+  }, [selectedPhoto]);
+
   const handleSelectSection = useCallback(
     (sectionId: string) => {
       triggerHaptic("light");
@@ -161,27 +177,27 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
   }, []);
 
   const handleModalNext = useCallback(() => {
-    if (!selectedPhoto || displayedPhotos.length === 0) return;
-    const curIdx = displayedPhotos.findIndex((p) => p.id === selectedPhoto.id);
+    if (!selectedPhoto || collagePhotos.length === 0) return;
+    const curIdx = collagePhotos.findIndex((p) => p.id === selectedPhoto.id);
     if (curIdx !== -1) {
-      const nextIdx = (curIdx + 1) % displayedPhotos.length;
-      handleModalSelectPhoto(displayedPhotos[nextIdx]);
+      const nextIdx = (curIdx + 1) % collagePhotos.length;
+      handleModalSelectPhoto(collagePhotos[nextIdx]);
     } else {
-      handleModalSelectPhoto(displayedPhotos[0]);
+      handleModalSelectPhoto(collagePhotos[0]);
     }
-  }, [selectedPhoto, displayedPhotos, handleModalSelectPhoto]);
+  }, [selectedPhoto, collagePhotos, handleModalSelectPhoto]);
 
   const handleModalPrev = useCallback(() => {
-    if (!selectedPhoto || displayedPhotos.length === 0) return;
-    const curIdx = displayedPhotos.findIndex((p) => p.id === selectedPhoto.id);
+    if (!selectedPhoto || collagePhotos.length === 0) return;
+    const curIdx = collagePhotos.findIndex((p) => p.id === selectedPhoto.id);
     if (curIdx !== -1) {
       const prevIdx =
-        (curIdx - 1 + displayedPhotos.length) % displayedPhotos.length;
-      handleModalSelectPhoto(displayedPhotos[prevIdx]);
+        (curIdx - 1 + collagePhotos.length) % collagePhotos.length;
+      handleModalSelectPhoto(collagePhotos[prevIdx]);
     } else {
-      handleModalSelectPhoto(displayedPhotos[displayedPhotos.length - 1]);
+      handleModalSelectPhoto(collagePhotos[collagePhotos.length - 1]);
     }
-  }, [selectedPhoto, displayedPhotos, handleModalSelectPhoto]);
+  }, [selectedPhoto, collagePhotos, handleModalSelectPhoto]);
 
   const collectionJsonLd = {
     "@context": "https://schema.org",
@@ -237,8 +253,7 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
 
         {/* Editorial Monograph Gallery */}
         <EditorialPhotobook
-          items={displayedPhotos}
-          collageSeed={collageSeed}
+          items={collagePhotos}
           activeSection={activeSection}
           onSelectPhoto={handleModalSelectPhoto}
           onSelectSection={handleSelectSection}
@@ -254,17 +269,17 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
       {/* Darkroom Loupe Lightbox with Split Frame Notes Rail & Tick Scrubber */}
       <PhotoModal
         photo={selectedPhoto}
-        photos={displayedPhotos}
+        photos={collagePhotos}
         onClose={handleModalClose}
         onNext={handleModalNext}
         onPrev={handleModalPrev}
         onSelectPhoto={handleModalSelectPhoto}
         currentIndex={
           selectedPhoto
-            ? displayedPhotos.findIndex((p) => p.id === selectedPhoto.id) + 1
+            ? collagePhotos.findIndex((p) => p.id === selectedPhoto.id) + 1
             : undefined
         }
-        totalCount={displayedPhotos.length}
+        totalCount={collagePhotos.length}
       />
 
       {/* Slide-over Profile & Contact Panel (Unified Mobile Hamburger Drawer) */}

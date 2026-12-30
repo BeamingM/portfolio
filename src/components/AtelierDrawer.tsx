@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import BrandMark from "./BrandMark";
 import { getContactEmail, siteProfile } from "@/config/gallery";
 import { triggerHaptic } from "@/utils/haptics";
@@ -34,12 +34,12 @@ export default function AtelierDrawer({
   onSelectSection,
 }: AtelierDrawerProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { lang, t } = useLanguage();
   const [isEmailRevealed, setIsEmailRevealed] = useState(false);
   const [revealedEmail, setRevealedEmail] = useState("");
   const [copied, setCopied] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const pointerDownOutsideRef = useRef(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -160,6 +160,7 @@ export default function AtelierDrawer({
       aria-labelledby="atelier-drawer-title"
       onCancel={() => {
         triggerHaptic("light");
+        if (isOpen) onClose();
       }}
       onClose={() => {
         if (isOpen) onClose();
@@ -176,7 +177,6 @@ export default function AtelierDrawer({
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-black/[0.09]">
             <BrandMark alwaysCollapseSecondary={true} />
             <button
-              ref={closeBtnRef}
               onClick={handleClose}
               type="button"
               className="w-10 h-10 shrink-0 rounded-full border border-black/[0.09] bg-white text-[#111110] hover:bg-[#111110] hover:text-[#F8F8F6] hover:border-[#111110] transition-[color,background-color,border-color,transform] duration-[150ms] cursor-pointer flex items-center justify-center active:scale-[0.96]"
@@ -202,6 +202,7 @@ export default function AtelierDrawer({
                     onClick={() => handleCategoryClick(cat.id)}
                     type="button"
                     aria-pressed={isActive}
+                    aria-current={pathname === "/" && isActive ? "true" : undefined}
                     className={`w-full flex items-center justify-between gap-2.5 px-3.5 min-h-[42px] text-sm font-sans transition-[color,background-color] duration-[150ms] text-left cursor-pointer ${
                       isActive
                         ? "bg-[#111110] text-[#F8F8F6] font-medium"
@@ -341,9 +342,9 @@ export default function AtelierDrawer({
                     className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#111110] transition-colors"
                     aria-hidden="true"
                   />
-                  <span>@beamingmotion</span>
+                  <span className="font-mono text-[11px] text-[#595854]">X</span>
                 </div>
-                <span className="font-mono text-[11px] text-[#595854]">X</span>
+                <span className="font-medium text-xs sm:text-[13px] text-[#111110]">@beamingmotion</span>
               </a>
 
               {/* Instagram */}
@@ -358,10 +359,12 @@ export default function AtelierDrawer({
                     className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#111110] transition-colors"
                     aria-hidden="true"
                   />
-                  <span>@{siteProfile.contact.instagram}</span>
+                  <span className="font-mono text-[11px] text-[#595854]">
+                    Instagram
+                  </span>
                 </div>
-                <span className="font-mono text-[11px] text-[#595854]">
-                  Instagram
+                <span className="font-medium text-xs sm:text-[13px] text-[#111110]">
+                  @{siteProfile.contact.instagram}
                 </span>
               </a>
 
@@ -369,8 +372,9 @@ export default function AtelierDrawer({
               <Link
                 href="/now"
                 onClick={handleClose}
+                aria-current={pathname === "/now" ? "page" : undefined}
                 className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group ${
-                  activeSection === "now" ? "bg-black/[0.04]" : ""
+                  pathname === "/now" || activeSection === "now" ? "bg-black/[0.04]" : ""
                 }`}
               >
                 <div className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
@@ -390,7 +394,10 @@ export default function AtelierDrawer({
               <Link
                 href="/booth"
                 onClick={handleClose}
-                className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group"
+                aria-current={pathname === "/booth" ? "page" : undefined}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group ${
+                  pathname === "/booth" ? "bg-black/[0.04]" : ""
+                }`}
               >
                 <div className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
                   <Camera
@@ -436,14 +443,19 @@ export default function AtelierDrawer({
           </div>
         </div>
 
-        {/* Bottom Utility: About Link + Language Switcher */}
+        {/* Bottom Utility: About Link */}
         <div className="pt-5 mt-6 border-t border-black/[0.09] flex items-center justify-between gap-3">
           <Link
             href="/about"
             onClick={handleClose}
-            className="text-xs font-sans font-medium text-[#595854] hover:text-[#111110] underline underline-offset-4 transition-colors"
+            aria-current={pathname === "/about" ? "page" : undefined}
+            className={`text-xs font-sans font-medium underline underline-offset-4 transition-colors ${
+              pathname === "/about" || activeSection === "about"
+                ? "text-[#111110]"
+                : "text-[#595854] hover:text-[#111110]"
+            }`}
           >
-            {lang === "th" ? "อ่านประวัติฉบับเต็ม" : "Full profile page"}
+            {lang === "th" ? "เกี่ยวกับ" : "About"}
           </Link>
         </div>
       </aside>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import GuestPhotoClient from "./GuestPhotoClient";
-import { getBoothSession, isValidBoothCode } from "@/utils/boothStore";
+import { isValidBoothCode } from "@/utils/boothStore";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,9 @@ export async function generateMetadata(context: {
   const { code } = await context.params;
   const base: Metadata = {
     referrer: "no-referrer",
+    alternates: {
+      canonical: null,
+    },
     robots: {
       index: false,
       follow: false,
@@ -22,13 +25,15 @@ export async function generateMetadata(context: {
     return {
       ...base,
       title: "404 · ไม่พบหน้าที่ต้องการ — CHAKARIN L.",
-      description: "ไม่พบรหัสภาพนี้ในระบบ Studio Booth",
+      description:
+        "ไม่พบรหัสภาพนี้ในระบบ Chakarin Studio Booth กรุณาตรวจสอบลิงก์หรือสแกนคิวอาร์โค้ดใหม่อีกครั้ง",
     };
   }
   return {
     ...base,
     title: "รับรูปภาพ — Chakarin Studio",
-    description: "บันทึกรูปภาพจาก Studio Booth",
+    description:
+      "เปิดรับและบันทึกรูปภาพความทรงจำจาก Chakarin Studio Booth ลิงก์ส่วนตัวนี้จะเก็บภาพไว้เป็นเวลา 7 วัน",
   };
 }
 
@@ -38,6 +43,5 @@ export default async function GuestPhotoPage(context: {
   const { code } = await context.params;
   if (!isValidBoothCode(code)) notFound();
 
-  const initialSession = await getBoothSession(code).catch(() => null);
-  return <GuestPhotoClient code={code} initialSession={initialSession} />;
+  return <GuestPhotoClient code={code} initialSession={null} />;
 }

@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import HomeClient from "./HomeClient";
 import { galleryItems } from "@/config/gallery";
 
+const DEFAULT_TITLE = "CHAKARIN L. — Photographer based in Bangkok";
+
 export async function generateMetadata({
   searchParams,
 }: {
@@ -11,12 +13,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { photo } = await searchParams;
   if (!photo) {
-    return {};
+    return { title: DEFAULT_TITLE };
   }
 
   const item = galleryItems.find((entry) => entry.id === photo);
   if (!item) {
-    return {};
+    return { title: DEFAULT_TITLE };
   }
 
   const ogUrl = `/api/og?photo=${encodeURIComponent(item.id)}`;

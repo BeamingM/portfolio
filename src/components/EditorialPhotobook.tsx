@@ -11,7 +11,6 @@ import { useLanguage } from "@/context/LanguageContext";
 
 export interface EditorialPhotobookProps {
   items: PhotoItem[];
-  collageSeed: number;
   activeSection: string;
   onSelectPhoto?: (item: PhotoItem) => void;
   onSelectSection?: (sectionId: string) => void;
@@ -163,9 +162,33 @@ export function orderPhotosByNarrative(items: PhotoItem[]): PhotoItem[] {
   return groupPhotosBySeries(items).flatMap((chapter) => chapter.photos);
 }
 
+export function buildCollageOrder(items: PhotoItem[], seed: number): PhotoItem[] {
+  const portraits = items.filter((photo) => photo.orientation === "portrait");
+  const landscapes = items.filter((photo) => photo.orientation === "landscape");
+
+  // Use the request's seed so the server and browser render the same layout.
+  let state = seed;
+  for (const group of [portraits, landscapes]) {
+    for (let index = group.length - 1; index > 0; index--) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const swapIndex = Math.floor((state / 0x100000000) * (index + 1));
+      [group[index], group[swapIndex]] = [group[swapIndex], group[index]];
+    }
+  }
+
+  const interleaved: PhotoItem[] = [];
+  let pi = 0;
+  let li = 0;
+  while (pi < portraits.length || li < landscapes.length) {
+    if (pi < portraits.length) interleaved.push(portraits[pi++]);
+    if (li < landscapes.length) interleaved.push(landscapes[li++]);
+  }
+
+  return interleaved;
+}
+
 export default function EditorialPhotobook({
   items,
-  collageSeed,
   activeSection,
   onSelectPhoto,
   onSelectSection,
@@ -173,35 +196,6 @@ export default function EditorialPhotobook({
   const { lang } = useLanguage();
 
   const chapters = useMemo(() => groupPhotosBySeries(items), [items]);
-  const orderedItems = useMemo(
-    () => chapters.flatMap((c) => c.photos),
-    [chapters]
-  );
-
-  const collage = useMemo(() => {
-    const portraits = items.filter((photo) => photo.orientation === "portrait");
-    const landscapes = items.filter((photo) => photo.orientation === "landscape");
-
-    // Use the request's seed so the server and browser render the same layout.
-    let seed = collageSeed;
-    for (const group of [portraits, landscapes]) {
-      for (let index = group.length - 1; index > 0; index--) {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        const swapIndex = Math.floor((seed / 0x100000000) * (index + 1));
-        [group[index], group[swapIndex]] = [group[swapIndex], group[index]];
-      }
-    }
-
-    const interleaved: PhotoItem[] = [];
-    let pi = 0;
-    let li = 0;
-    while (pi < portraits.length || li < landscapes.length) {
-      if (pi < portraits.length) interleaved.push(portraits[pi++]);
-      if (li < landscapes.length) interleaved.push(landscapes[li++]);
-    }
-
-    return interleaved;
-  }, [items, collageSeed]);
 
   const includeInstagramFeatures =
     activeSection === "all" || activeSection === "tu-photo";
@@ -215,7 +209,7 @@ export default function EditorialPhotobook({
   }, [chapters, includeInstagramFeatures]);
 
   // Empty state guard
-  if (orderedItems.length === 0) {
+  if (items.length === 0) {
     return (
       <div
         id="photos-archive"
@@ -261,7 +255,7 @@ export default function EditorialPhotobook({
             onClick={() => triggerHaptic("light")}
             className="group mt-5 inline-flex items-center gap-2 rounded-full border border-black/[0.12] bg-white px-4 py-2 font-sans text-[13px] font-medium text-[#111110] transition-[background-color,color,border-color,transform] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#111110] hover:text-[#F8F8F6] hover:border-[#111110] active:scale-[0.96] motion-reduce:transition-none motion-reduce:transform-none"
           >
-            <span>About me</span>
+            <span>{lang === "th" ? "เกี่ยวกับ" : "About"}</span>
             <ArrowRight
               className="w-3.5 h-3.5 transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none"
               aria-hidden="true"
@@ -273,7 +267,7 @@ export default function EditorialPhotobook({
           id="photos-archive"
           className="scroll-mt-28 columns-2 md:columns-3 xl:columns-4 gap-2 sm:gap-3"
         >
-          {collage.map((photo, idx) => (
+          {items.map((photo, idx) => (
             <div key={photo.id} className="masonry-item !mb-2 sm:!mb-3">
               <InteractivePrintCard
                 photo={photo}

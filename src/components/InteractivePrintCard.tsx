@@ -95,26 +95,29 @@ export default function InteractivePrintCard({
         data-photo-series={photo.series}
         data-photo-specs={`${photo.series} · ${photo.specs.location}`}
         style={buttonStyle}
-        className="plate-card relative block w-full rounded-none bg-[#EAEAE4] overflow-hidden cursor-zoom-in p-0 border-0 text-left focus-visible:outline-offset-[-2px]"
+        className="plate-card relative block w-full rounded-none bg-[#EAEAE4] cursor-zoom-in p-0 border-0 text-left focus-visible:outline-offset-[-2px]"
       >
         <span
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="plate-edge relative block w-full h-full rounded-none overflow-hidden select-none"
+          className="plate-edge relative block w-full rounded-none select-none"
         >
           <Image
             src={photo.src}
             alt={photo.alt}
-            fill
+            width={width}
+            height={height}
             sizes={VARIANT_SIZES[variant]}
             preload={priority}
-            loading={priority ? "eager" : "lazy"}
+            loading="eager"
             fetchPriority={priority ? "high" : undefined}
+            decoding="async"
             draggable={false}
             data-protected="true"
-            className="object-cover rounded-none select-none pointer-events-none"
+            style={{ aspectRatio }}
+            className="block w-full h-auto object-cover rounded-none select-none pointer-events-none"
           />
 
           <span

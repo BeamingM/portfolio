@@ -16,10 +16,12 @@ import QrCodeSvg from "@/components/booth/QrCodeSvg";
 import StoryCardPreview from "@/components/booth/StoryCardPreview";
 import {
   BoothConfig,
+  BoothUploadState,
   captureVideoFrame,
   createSimulatedFrame,
   getDefaultBoothConfig,
   LAYOUT_OPTIONS,
+  LocalBoothSession,
   previewStoryCard,
   renderStoryCard,
 } from "@/utils/boothEngine";
@@ -29,8 +31,27 @@ import type { BoothSession } from "@/utils/boothStore";
 import { triggerHaptic } from "@/utils/haptics";
 
 type BoothPhase = "idle" | "capturing" | "choosing-frame" | "rendering" | "result";
-type UploadState = "uploading" | "uploaded" | "offline" | "failed";
 type UploadResult = "uploaded" | "retry" | "permanent";
+
+function toServerPayload(session: LocalBoothSession): BoothSession {
+  const payload: BoothSession = {
+    code: session.code,
+    imageDataUrl: session.imageDataUrl,
+    eventTitle: session.eventTitle,
+    eventDate: session.eventDate,
+    createdAt: session.createdAt,
+  };
+  if (session.boomerangFrames !== undefined) {
+    payload.boomerangFrames = session.boomerangFrames;
+  }
+  if (session.filter !== undefined) {
+    payload.filter = session.filter;
+  }
+  if (session.addYoursUrl !== undefined) {
+    payload.addYoursUrl = session.addYoursUrl;
+  }
+  return payload;
+}
 
 const PERMANENT_UPLOAD_STATUSES = new Set([400, 403, 413, 415, 422]);
 
@@ -44,7 +65,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function persistRecentSessions(sessions: BoothSession[]): void {
+function persistRecentSessions(sessions: LocalBoothSession[]): void {
   let list = sessions.slice(0, 12);
   while (list.length >= 0) {
     try {
@@ -102,16 +123,19 @@ function recordUploadedCodes(codes: string[]): void {
   }
 }
 
-function readStoredSessions(): BoothSession[] {
+function readStoredSessions(): LocalBoothSession[] {
   try {
     const savedRecent = localStorage.getItem(SESSIONS_STORAGE_KEY);
     if (!savedRecent) return [];
-    const parsed = JSON.parse(savedRecent) as BoothSession[];
+    const parsed = JSON.parse(savedRecent) as LocalBoothSession[];
     if (!Array.isArray(parsed)) return [];
     const now = Date.now();
     const valid = parsed.filter(
       (s) =>
         s &&
+        typeof s.code === "string" &&
+        s.code.length > 0 &&
+        typeof s.imageDataUrl === "string" &&
         typeof s.createdAt === "number" &&
         Number.isFinite(s.createdAt) &&
         now - s.createdAt <= SESSION_TTL_MS
@@ -146,10 +170,10 @@ export default function BoothPage() {
   const [draft, setDraft] = useState<{ frames: HTMLCanvasElement[]; config: BoothConfig } | null>(null);
   const [framePreview, setFramePreview] = useState("");
   const [frameError, setFrameError] = useState(false);
-  const [activeSession, setActiveSession] = useState<BoothSession | null>(null);
-  const [recentSessions, setRecentSessions] = useState<BoothSession[]>([]);
-  const [pendingQueue, setPendingQueue] = useState<BoothSession[]>([]);
-  const [uploadStatusMap, setUploadStatusMap] = useState<Record<string, UploadState>>({});
+  const [activeSession, setActiveSession] = useState<LocalBoothSession | null>(null);
+  const [recentSessions, setRecentSessions] = useState<LocalBoothSession[]>([]);
+  const [pendingQueue, setPendingQueue] = useState<LocalBoothSession[]>([]);
+  const [uploadStatusMap, setUploadStatusMap] = useState<Record<string, BoothUploadState>>({});
   const [resetSecondsLeft, setResetSecondsLeft] = useState(RESULT_AUTO_RESET_SEC);
   const [isSharing, setIsSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -163,6 +187,7 @@ export default function BoothPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const runTokenRef = useRef(0);
   const isFlushingRef = useRef(false);
+  const inFlightCodesRef = useRef<Set<string>>(new Set());
   const clearEpochRef = useRef(0);
   const configRef = useRef(config);
   const flashTimeoutRef = useRef<number | null>(null);
@@ -201,11 +226,24 @@ export default function BoothPage() {
       if (storedSessions.length > 0) {
         setRecentSessions(storedSessions);
         const confirmed = readStoredUploadedCodes();
-        const initialStatuses: Record<string, UploadState> = {};
+        const initialStatuses: Record<string, BoothUploadState> = {};
+        const offlineSessions: LocalBoothSession[] = [];
         for (const s of storedSessions) {
-          initialStatuses[s.code] = confirmed.has(s.code) ? "uploaded" : "offline";
+          if (confirmed.has(s.code)) {
+            initialStatuses[s.code] = "uploaded";
+          } else {
+            initialStatuses[s.code] = "offline";
+            offlineSessions.push(s);
+          }
         }
         setUploadStatusMap((prev) => ({ ...initialStatuses, ...prev }));
+        if (offlineSessions.length > 0) {
+          setPendingQueue((prev) => {
+            const existingCodes = new Set(prev.map((item) => item.code));
+            const toAdd = offlineSessions.filter((item) => !existingCodes.has(item.code));
+            return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+          });
+        }
       }
     });
     return () => {
@@ -281,13 +319,13 @@ export default function BoothPage() {
   }, [stopMediaTracks]);
 
   // Upload helper with timeout and offline queue fallback
-  const uploadSessionToServer = useCallback(async (session: BoothSession): Promise<UploadResult> => {
+  const uploadSessionToServer = useCallback(async (session: LocalBoothSession): Promise<UploadResult> => {
     const epoch = clearEpochRef.current;
     try {
       const res = await fetch("/api/booth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(session),
+        body: JSON.stringify(toServerPayload(session)),
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) {
@@ -311,7 +349,7 @@ export default function BoothPage() {
         return "uploaded";
       }
       if (finalCode !== session.code) {
-        const updatedSession: BoothSession = { ...session, code: finalCode };
+        const updatedSession: LocalBoothSession = { ...session, code: finalCode };
         setActiveSession((curr) =>
           curr && curr.code === session.code && curr.createdAt === session.createdAt
             ? updatedSession
@@ -339,15 +377,51 @@ export default function BoothPage() {
     }
   }, []);
 
+  const handleRetryUpload = useCallback(
+    async (session: LocalBoothSession) => {
+      if (inFlightCodesRef.current.has(session.code)) return;
+      const epoch = clearEpochRef.current;
+      inFlightCodesRef.current.add(session.code);
+      setUploadStatusMap((prev) => ({ ...prev, [session.code]: "uploading" }));
+      try {
+        const result = await uploadSessionToServer(session);
+        if (epoch !== clearEpochRef.current) return;
+        if (result === "retry") {
+          setUploadStatusMap((prev) => ({ ...prev, [session.code]: "offline" }));
+          setPendingQueue((prev) =>
+            prev.some((item) => item.code === session.code) ? prev : [...prev, session]
+          );
+        } else {
+          if (result === "permanent") {
+            setUploadStatusMap((prev) => ({ ...prev, [session.code]: "failed" }));
+          }
+          setPendingQueue((prev) => prev.filter((item) => item.code !== session.code));
+        }
+      } finally {
+        inFlightCodesRef.current.delete(session.code);
+      }
+    },
+    [uploadSessionToServer]
+  );
+
   const flushPendingQueue = useCallback(async () => {
     if (isFlushingRef.current || pendingQueue.length === 0) return;
     isFlushingRef.current = true;
     const epoch = clearEpochRef.current;
     try {
-      const stillPending: BoothSession[] = [];
+      const stillPending: LocalBoothSession[] = [];
+      const attempted = new Set<string>();
       for (const item of pendingQueue) {
         if (epoch !== clearEpochRef.current) break;
-        const result = await uploadSessionToServer(item);
+        if (inFlightCodesRef.current.has(item.code)) continue;
+        attempted.add(item.code);
+        inFlightCodesRef.current.add(item.code);
+        let result: UploadResult;
+        try {
+          result = await uploadSessionToServer(item);
+        } finally {
+          inFlightCodesRef.current.delete(item.code);
+        }
         if (epoch !== clearEpochRef.current) break;
         if (result === "retry") {
           stillPending.push(item);
@@ -355,7 +429,6 @@ export default function BoothPage() {
         }
       }
       if (epoch === clearEpochRef.current) {
-        const attempted = new Set(pendingQueue.map((item) => item.code));
         setPendingQueue((current) => [
           ...stillPending,
           ...current.filter((item) => !attempted.has(item.code)),
@@ -656,9 +729,10 @@ export default function BoothPage() {
     if (isStale()) return;
 
     const code = generateClientCode();
-    const session: BoothSession = {
+    const session: LocalBoothSession = {
       code,
       imageDataUrl: rendered.dataUrl,
+      thumbnailDataUrl: rendered.thumbnailDataUrl,
       boomerangFrames: rendered.boomerangFrames,
       eventTitle: activeConfig.eventTitle.trim() || "Chakarin Studio",
       eventDate: activeConfig.eventDate.trim(),
@@ -691,11 +765,19 @@ export default function BoothPage() {
 
     // Background upload (UI never blocks on network speed)
     const uploadEpoch = clearEpochRef.current;
-    const uploadResult = await uploadSessionToServer(session);
+    inFlightCodesRef.current.add(code);
+    let uploadResult: UploadResult;
+    try {
+      uploadResult = await uploadSessionToServer(session);
+    } finally {
+      inFlightCodesRef.current.delete(code);
+    }
     if (uploadEpoch !== clearEpochRef.current) return;
     if (uploadResult === "retry") {
       setUploadStatusMap((prev) => ({ ...prev, [code]: "offline" }));
-      setPendingQueue((prev) => [...prev, session]);
+      setPendingQueue((prev) =>
+        prev.some((item) => item.code === session.code) ? prev : [...prev, session]
+      );
     } else if (uploadResult === "permanent") {
       setUploadStatusMap((prev) => ({ ...prev, [code]: "failed" }));
     }
@@ -814,7 +896,7 @@ export default function BoothPage() {
     }
   };
 
-  const activeUploadState: UploadState | null = activeSession
+  const activeUploadState: BoothUploadState | null = activeSession
     ? uploadStatusMap[activeSession.code] || "offline"
     : null;
 
@@ -1108,6 +1190,8 @@ export default function BoothPage() {
         onSelectCamera={setSelectedCameraId}
         onRefreshCameras={refreshCameras}
         recentSessions={recentSessions}
+        uploadStatusMap={uploadStatusMap}
+        onRetryUpload={handleRetryUpload}
         onOpenSession={(session) => {
           runTokenRef.current += 1;
           clearBoothTimers();
