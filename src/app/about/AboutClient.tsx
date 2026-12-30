@@ -11,6 +11,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { triggerHaptic } from "@/utils/haptics";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   FileText,
   Globe,
@@ -62,11 +63,8 @@ export default function AboutClient() {
               className="w-3.5 h-3.5 transition-transform duration-[150ms] group-hover:-translate-x-0.5"
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">
+            <span>
               {lang === "th" ? "กลับสู่แกลเลอรี" : "Back to Gallery"}
-            </span>
-            <span className="sm:hidden">
-              {lang === "th" ? "แกลเลอรี" : "Gallery"}
             </span>
           </Link>
 
@@ -184,12 +182,10 @@ export default function AboutClient() {
               className="text-[#111110] hover:text-[#9E4F00] transition-colors duration-[150ms] inline-flex items-center gap-1.5 group cursor-pointer"
             >
               <span>{lang === "th" ? "ภาพส่วนตัว" : "Personal"}</span>
-              <span
-                className="transition-transform duration-[150ms] group-hover:translate-x-0.5"
+              <ArrowRight
+                className="w-3.5 h-3.5 transition-transform duration-[150ms] group-hover:translate-x-0.5"
                 aria-hidden="true"
-              >
-                →
-              </span>
+              />
             </Link>
             <span className="text-black/20" aria-hidden="true">
               ·
@@ -200,12 +196,10 @@ export default function AboutClient() {
               className="text-[#111110] hover:text-[#9E4F00] transition-colors duration-[150ms] inline-flex items-center gap-1.5 group cursor-pointer"
             >
               <span>{lang === "th" ? "กิจกรรม มธ." : "TU Photo"}</span>
-              <span
-                className="transition-transform duration-[150ms] group-hover:translate-x-0.5"
+              <ArrowRight
+                className="w-3.5 h-3.5 transition-transform duration-[150ms] group-hover:translate-x-0.5"
                 aria-hidden="true"
-              >
-                →
-              </span>
+              />
             </Link>
             <span className="text-black/20" aria-hidden="true">
               ·
@@ -216,12 +210,10 @@ export default function AboutClient() {
               className="text-[#111110] hover:text-[#9E4F00] transition-colors duration-[150ms] inline-flex items-center gap-1.5 group cursor-pointer"
             >
               <span>PSC.TU</span>
-              <span
-                className="transition-transform duration-[150ms] group-hover:translate-x-0.5"
+              <ArrowRight
+                className="w-3.5 h-3.5 transition-transform duration-[150ms] group-hover:translate-x-0.5"
                 aria-hidden="true"
-              >
-                →
-              </span>
+              />
             </Link>
           </div>
         </section>

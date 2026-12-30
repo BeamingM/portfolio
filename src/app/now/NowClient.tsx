@@ -61,8 +61,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
               className="w-3.5 h-3.5 transition-transform duration-[150ms] group-hover:-translate-x-0.5"
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">Back to Gallery</span>
-            <span className="sm:hidden">Gallery</span>
+            <span>Back to Gallery</span>
           </Link>
 
           <div className="min-w-0">

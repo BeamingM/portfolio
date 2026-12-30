@@ -3,6 +3,7 @@
  */
 export function triggerHaptic(type: "light" | "medium" | "snap" | "success" = "light") {
   if (typeof window === "undefined" || !("vibrate" in navigator)) return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
 
   try {
     switch (type) {

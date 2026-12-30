@@ -337,13 +337,13 @@ export default function AtelierDrawer({
                 rel="noopener noreferrer"
                 className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group"
               >
-                <div className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
+                <span className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
                   <TwitterXIcon
                     className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#111110] transition-colors"
                     aria-hidden="true"
                   />
                   <span className="font-mono text-[11px] text-[#595854]">X</span>
-                </div>
+                </span>{" "}
                 <span className="font-medium text-xs sm:text-[13px] text-[#111110]">@beamingmotion</span>
               </a>
 
@@ -354,7 +354,7 @@ export default function AtelierDrawer({
                 rel="noopener noreferrer"
                 className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group"
               >
-                <div className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
+                <span className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
                   <InstagramIcon
                     className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#111110] transition-colors"
                     aria-hidden="true"
@@ -362,7 +362,7 @@ export default function AtelierDrawer({
                   <span className="font-mono text-[11px] text-[#595854]">
                     Instagram
                   </span>
-                </div>
+                </span>{" "}
                 <span className="font-medium text-xs sm:text-[13px] text-[#111110]">
                   @{siteProfile.contact.instagram}
                 </span>

@@ -211,6 +211,8 @@ export default function RootLayout({
             className="u-photo"
             src="https://chakarin.pics/photos/psctu-huahin-01.jpg"
             alt=""
+            loading="lazy"
+            decoding="async"
           />
           <span className="p-locality">Bangkok</span>
           <span className="p-country-name">Thailand</span>

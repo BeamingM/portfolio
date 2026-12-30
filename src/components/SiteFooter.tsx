@@ -104,7 +104,7 @@ export default function SiteFooter({
                   onClick={(e) => handleSectionClick("all", e)}
                   aria-current={pathname === "/" && activeSection === "all" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
-                    activeSection === "all"
+                    pathname === "/" && activeSection === "all"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
@@ -118,7 +118,7 @@ export default function SiteFooter({
                   onClick={(e) => handleSectionClick("personal", e)}
                   aria-current={pathname === "/" && activeSection === "personal" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
-                    activeSection === "personal"
+                    pathname === "/" && activeSection === "personal"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
@@ -132,7 +132,7 @@ export default function SiteFooter({
                   onClick={(e) => handleSectionClick("tu-photo", e)}
                   aria-current={pathname === "/" && activeSection === "tu-photo" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
-                    activeSection === "tu-photo"
+                    pathname === "/" && activeSection === "tu-photo"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
@@ -146,7 +146,7 @@ export default function SiteFooter({
                   onClick={(e) => handleSectionClick("psctu", e)}
                   aria-current={pathname === "/" && activeSection === "psctu" ? "true" : undefined}
                   className={`inline-flex items-center transition-colors duration-[150ms] cursor-pointer ${
-                    activeSection === "psctu"
+                    pathname === "/" && activeSection === "psctu"
                       ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
@@ -174,20 +174,13 @@ export default function SiteFooter({
                       : "text-[#595854] hover:text-[#111110]"
                   }`}
                 >
-                  {pathname === "/about" || pathname === "/now" ? (
-                    <>
-                      <span className="hidden sm:inline">
-                        {lang === "th" ? "กลับสู่แกลเลอรี" : "Back to Gallery"}
-                      </span>
-                      <span className="sm:hidden">
-                        {lang === "th" ? "แกลเลอรี" : "Gallery"}
-                      </span>
-                    </>
-                  ) : lang === "th" ? (
-                    "แกลเลอรี"
-                  ) : (
-                    "Gallery"
-                  )}
+                  {pathname === "/about" || pathname === "/now"
+                    ? lang === "th"
+                      ? "กลับสู่แกลเลอรี"
+                      : "Back to Gallery"
+                    : lang === "th"
+                      ? "แกลเลอรี"
+                      : "Gallery"}
                 </Link>
               </li>
               <li>

@@ -89,9 +89,11 @@ function SlidingSegmentedControl<T extends string>({
 
     let active = true;
     if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (active) snap();
-      });
+      document.fonts.ready
+        .then(() => {
+          if (active) snap();
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -182,7 +184,6 @@ export default function TopNav({
         <div className="shrink-0 min-w-0">
           <button
             type="button"
-            aria-label={lang === "th" ? "เลื่อนขึ้นด้านบน" : "Scroll to top"}
             className="cursor-pointer text-left bg-transparent border-0 p-0 py-1"
             onClick={() => {
               triggerHaptic("light");
@@ -196,6 +197,9 @@ export default function TopNav({
             }}
           >
             <BrandMark collapseSecondary={true} />
+            <span className="sr-only">
+              {lang === "th" ? " — เลื่อนขึ้นด้านบน" : " — Scroll to top"}
+            </span>
           </button>
         </div>
 

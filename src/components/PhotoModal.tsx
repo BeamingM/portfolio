@@ -1191,9 +1191,13 @@ function PhotoModalDialog({
                   ? "Hide photo info (I)"
                   : "Show photo info (I)"
               }
-              aria-label={lang === "th" ? "สลับแผงรายละเอียดภาพ" : "Toggle frame details"}
+              aria-label={
+                lang === "th"
+                  ? "ข้อมูล — สลับแผงรายละเอียดภาพ"
+                  : "Info — toggle frame details"
+              }
             >
-              <Info className="w-3.5 h-3.5 shrink-0" />
+              <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline leading-none">
                 {lang === "th" ? "ข้อมูล" : "Info"}
               </span>

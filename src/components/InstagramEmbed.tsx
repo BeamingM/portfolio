@@ -360,6 +360,7 @@ export default function InstagramEmbed({
             className="flex items-center gap-1 text-xs text-[#9E4F00] hover:underline underline-offset-4 font-semibold shrink-0 cursor-pointer"
           >
             <span>@beamingmotion</span>
+            <span className="sr-only"> — {resolvedSubtitle}</span>
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
           </a>
         </div>

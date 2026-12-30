@@ -30,7 +30,7 @@ jobs:
       - name: Check broken links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: '--verbose --no-progress --max-redirects 5 --timeout 20 --exclude "instagram\.com|linkedin\.com" https://chakarin.pics'
+          args: '--verbose --no-progress --max-redirects 5 --timeout 20 --exclude "instagram\.com|linkedin\.com|x\.com|letterboxd\.com" https://chakarin.pics'
           fail: true
 
   lighthouse:

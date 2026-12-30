@@ -6,6 +6,7 @@ import vm from "node:vm";
 
 import { galleryItems, getContactEmail, siteProfile } from "../src/config/gallery.ts";
 import { createBoothCode, isValidBoothCode } from "../src/utils/boothStore.ts";
+import { triggerHaptic } from "../src/utils/haptics.ts";
 import { generateQrMatrix } from "../src/utils/qrGenerator.ts";
 
 function loadRealPrefersMarkdown() {
@@ -194,5 +195,54 @@ describe("gallery.ts invariants", () => {
     assert.equal(galleryItems.length, 71);
     assert.equal(new Set(galleryItems.map((item) => item.id)).size, 71);
     assert.equal(new Set(galleryItems.map((item) => item.src)).size, 71);
+  });
+});
+
+describe("haptics.ts triggerHaptic", () => {
+  it("skips navigator.vibrate before user activation and invokes it after activation", () => {
+    const prevWindow = globalThis.window;
+    const navDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    const calls = [];
+    const mockNavigator = {
+      vibrate: (pattern) => {
+        calls.push(pattern);
+        return true;
+      },
+      userActivation: { hasBeenActive: false },
+    };
+
+    Object.defineProperty(globalThis, "window", {
+      value: {},
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      value: mockNavigator,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      triggerHaptic("light");
+      assert.equal(calls.length, 0);
+
+      mockNavigator.userActivation.hasBeenActive = true;
+      triggerHaptic("light");
+      triggerHaptic("success");
+      assert.deepEqual(calls, [8, [10, 40, 15]]);
+    } finally {
+      if (prevWindow === undefined) {
+        delete globalThis.window;
+      } else {
+        Object.defineProperty(globalThis, "window", {
+          value: prevWindow,
+          configurable: true,
+          writable: true,
+        });
+      }
+      if (navDescriptor) {
+        Object.defineProperty(globalThis, "navigator", navDescriptor);
+      }
+    }
   });
 });

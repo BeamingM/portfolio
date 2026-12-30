@@ -81,6 +81,11 @@ export default function InteractivePrintCard({
     aspectRatio,
   };
 
+  const hoverMeta = displayLocation || (photo.specs.year ? String(photo.specs.year) : "");
+  const buttonAriaLabel = hoverMeta
+    ? `${displayTitle} — ${displaySeries}, ${hoverMeta}`
+    : `${displayTitle} — ${displaySeries}`;
+
   return (
     <figure
       style={figureMaxWidth ? { maxWidth: figureMaxWidth } : undefined}
@@ -89,7 +94,7 @@ export default function InteractivePrintCard({
       <button
         type="button"
         onClick={handleClick}
-        aria-label={`${displayTitle} — ${displaySeries}`}
+        aria-label={buttonAriaLabel}
         data-figma-photo="true"
         data-photo-id={photo.id}
         data-photo-series={photo.series}
