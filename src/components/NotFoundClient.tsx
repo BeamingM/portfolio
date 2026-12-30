@@ -66,7 +66,7 @@ export default function NotFoundClient() {
 
       {/* Colophon */}
       <footer className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 pt-5 border-t border-black/[0.09] font-mono text-xs text-[#595854]">
-        <div>จักริน ลิ้มป์อุดม · CHAKARIN L.</div>
+        <div>CHAKARIN L.</div>
         <div>chakarin.pics</div>
       </footer>
     </div>
