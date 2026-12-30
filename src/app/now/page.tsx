@@ -5,7 +5,7 @@ import { nowConfig, type NowItem } from "@/config/now";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Now — Chakarin Limudom (จักริน ลิ้มป์อุดม) · Photographer based in Bangkok",
+  title: "Now — Chakarin Limudom · Bangkok",
   description:
     "What Chakarin Limudom is currently working on, watching, listening to, and following in Bangkok.",
   openGraph: {
@@ -60,11 +60,30 @@ function formatStarRating(raw: string): string | undefined {
   return "★".repeat(full) + half;
 }
 
+function validateLetterboxdUrl(rawLink: string | undefined): string | undefined {
+  if (!rawLink) return undefined;
+  const decoded = decodeXmlEntities(rawLink.trim()).trim();
+  try {
+    const parsed = new URL(decoded);
+    if (
+      parsed.protocol === "https:" &&
+      (parsed.hostname === "letterboxd.com" ||
+        parsed.hostname.endsWith(".letterboxd.com"))
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 async function getLetterboxdRecent(username: string): Promise<NowItem[]> {
   if (!username.trim()) return [];
   try {
     const res = await fetch(`https://letterboxd.com/${encodeURIComponent(username.trim())}/rss/`, {
       next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return [];
     const xml = await res.text();
@@ -88,7 +107,7 @@ async function getLetterboxdRecent(username: string): Promise<NowItem[]> {
         items.push({
           label: decodeXmlEntities(rawTitle.trim()),
           detail: metaParts.length > 0 ? metaParts.join(" · ") : undefined,
-          href: linkMatch ? linkMatch[1].trim() : undefined,
+          href: validateLetterboxdUrl(linkMatch?.[1]),
           rating: ratingMatch ? formatStarRating(ratingMatch[1]) : undefined,
         });
       }

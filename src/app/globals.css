@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root {
   /* ── v3 Archival Monograph Paper Palette (Monochrome Chrome) ─────── */
   --background: #F8F8F6;
@@ -66,11 +64,6 @@
   --blur-large: 8px;
 
   /* transitions.dev component tokens */
-  --text-swap-dur: var(--t-duration-quick);
-  --text-swap-translate-y: var(--distance-micro);
-  --text-swap-blur: var(--blur-small);
-  --text-swap-ease: var(--t-ease-in-out);
-
   --tabs-dur: var(--t-duration-fast);
   --tabs-ease: var(--t-ease-smooth-out);
   --tabs-text-muted: #595854;
@@ -149,7 +142,7 @@ body {
   section[id],
   h1[id],
   h2[id] {
-    scroll-margin-top: 4.5rem;
+    scroll-margin-top: calc(5.5rem + env(safe-area-inset-top));
   }
 
   a {
@@ -222,16 +215,6 @@ dialog.host-drawer-dialog :focus-visible {
   animation-timing-function: var(--t-ease-smooth-out);
 }
 
-/* Rauno Enlarger-Focus sibling dimming on desktop fine pointers only */
-@media (hover: hover) and (pointer: fine) {
-  .contact-grid .contact-plate {
-    transition: opacity var(--t-duration-quick) var(--t-ease-smooth-out);
-  }
-  .contact-grid:has(.contact-plate:hover) .contact-plate:not(:hover) {
-    opacity: 0.62;
-  }
-}
-
 /* =========================================================================
    transitions.dev Motion Primitives (Reduced-Motion Safe)
    ========================================================================= */
@@ -259,13 +242,13 @@ dialog.host-drawer-dialog :focus-visible {
   transition: color var(--tabs-dur) var(--tabs-ease);
 }
 
-.t-tab[aria-selected="true"],
+.t-tab[aria-pressed="true"],
 .t-tab[data-active="true"] {
   color: var(--tabs-text-active);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .t-tab:not([aria-selected="true"]):not([data-active="true"]):hover {
+  .t-tab:not([aria-pressed="true"]):not([data-active="true"]):hover {
     color: var(--foreground);
   }
 }
@@ -284,42 +267,6 @@ dialog.host-drawer-dialog :focus-visible {
     width var(--tabs-dur) var(--tabs-ease);
   z-index: 0;
   pointer-events: none;
-}
-
-/* 04-text-states-swap: In-place subtle blurred rise */
-@keyframes t-text-swap {
-  from {
-    transform: translateY(var(--text-swap-translate-y));
-    filter: blur(var(--text-swap-blur));
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    filter: blur(0);
-    opacity: 1;
-  }
-}
-
-.t-text-swap {
-  display: inline-block;
-  animation: t-text-swap var(--text-swap-dur) var(--text-swap-ease) both;
-  transition:
-    transform var(--text-swap-dur) var(--text-swap-ease),
-    filter var(--text-swap-dur) var(--text-swap-ease),
-    opacity var(--text-swap-dur) var(--text-swap-ease);
-}
-
-.t-text-swap.is-exit {
-  transform: translateY(calc(var(--text-swap-translate-y) * -1));
-  filter: blur(var(--text-swap-blur));
-  opacity: 0;
-}
-
-.t-text-swap.is-enter-start {
-  transform: translateY(var(--text-swap-translate-y));
-  filter: blur(var(--text-swap-blur));
-  opacity: 0;
-  transition: none;
 }
 
 /* 36-number-subtle-change: Quiet tabular counter roll */
@@ -381,8 +328,7 @@ dialog.host-drawer-dialog :focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .t-tabs-pill,
-  .t-tab,
-  .t-text-swap {
+  .t-tab {
     transition: none !important;
     animation: none !important;
   }
@@ -418,41 +364,6 @@ dialog.host-drawer-dialog :focus-visible {
 
 .btn-tactile:not(:disabled):active {
   transform: scale(0.96);
-}
-
-/* Subtle placeholder shimmer */
-@keyframes skeleton-shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.skeleton-shimmer {
-  position: relative;
-  overflow: hidden;
-  background-color: var(--surface-muted);
-}
-
-.skeleton-shimmer::after {
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background-image: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.25) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  content: "";
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .skeleton-shimmer::after {
-    animation: skeleton-shimmer 2s var(--t-ease-linear) infinite;
-  }
 }
 
 /* =========================================================================
@@ -498,11 +409,6 @@ img,
   }
 }
 
-/* Zero-Flicker Instant Secret Preview Bypass */
-html.secret-preview #countdown-curtain {
-  display: none !important;
-}
-
 /* Hide scrollbars cleanly where custom scroll containers are clipped */
 .no-scrollbar {
   scrollbar-width: none;
@@ -535,11 +441,47 @@ dialog.host-drawer-dialog::backdrop {
   background: rgba(13, 13, 12, 0.64);
 }
 
-dialog.photo-modal-dialog::backdrop {
-  background: rgba(13, 13, 12, 0.98);
+dialog.photo-modal-dialog {
+  background: transparent;
+  opacity: 0;
+  transform: scale(0.96);
+  transform-origin: center center;
+  transition:
+    opacity var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    overlay var(--t-duration-quick, 150ms) allow-discrete,
+    display var(--t-duration-quick, 150ms) allow-discrete;
 }
 
-dialog.photo-modal-dialog[open],
+dialog.photo-modal-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    overlay var(--t-duration-fast, 250ms) allow-discrete,
+    display var(--t-duration-fast, 250ms) allow-discrete;
+}
+
+dialog.photo-modal-dialog::backdrop {
+  background: rgba(13, 13, 12, 0.96);
+  opacity: 0;
+  transition:
+    opacity var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    overlay var(--t-duration-quick, 150ms) allow-discrete,
+    display var(--t-duration-quick, 150ms) allow-discrete;
+}
+
+dialog.photo-modal-dialog[open]::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    overlay var(--t-duration-fast, 250ms) allow-discrete,
+    display var(--t-duration-fast, 250ms) allow-discrete;
+}
+
 dialog.atelier-drawer-dialog[open],
 dialog.host-drawer-dialog[open] {
   display: flex;
@@ -547,15 +489,6 @@ dialog.host-drawer-dialog[open] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  dialog.photo-modal-dialog {
-    transition:
-      opacity var(--modal-open-dur) var(--modal-ease),
-      transform var(--modal-open-dur) var(--modal-ease);
-  }
-  dialog.photo-modal-dialog[open] {
-    opacity: 1;
-    transform: scale(1);
-  }
   dialog.atelier-drawer-dialog {
     transition:
       transform var(--panel-open-dur) var(--t-ease-drawer),
@@ -579,6 +512,9 @@ dialog.host-drawer-dialog[open] {
       opacity: 0;
       transform: scale(var(--modal-scale));
     }
+    dialog.photo-modal-dialog[open]::backdrop {
+      opacity: 0;
+    }
     dialog.atelier-drawer-dialog[open] {
       transform: translateX(100%);
       opacity: 0;
@@ -587,6 +523,211 @@ dialog.host-drawer-dialog[open] {
       transform: translateX(100%);
       opacity: 0;
     }
+  }
+}
+
+/* =========================================================================
+   Darkroom Loupe Inspection Rail & Micro-Interactions
+   ========================================================================= */
+.loupe-split-rail {
+  width: 0;
+  opacity: 0;
+  border-left-width: 0;
+  transition:
+    width var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.loupe-split-rail[data-open="true"] {
+  width: 360px;
+  opacity: 1;
+  border-left-width: 1px;
+  transition:
+    width var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@media (min-width: 1280px) {
+  .loupe-split-rail[data-open="true"] {
+    width: 376px;
+  }
+}
+.loupe-split-rail-inner {
+  transform: translateX(20px);
+  opacity: 0;
+  filter: blur(2px);
+  transition:
+    transform var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.loupe-split-rail[data-open="true"] .loupe-split-rail-inner {
+  transform: translateX(0);
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    transform var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.loupe-icon-swap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.loupe-icon-swap .loupe-icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--t-duration-fast, 250ms) ease-in-out,
+    filter var(--t-duration-fast, 250ms) ease-in-out,
+    transform var(--t-duration-fast, 250ms) ease-in-out;
+}
+.loupe-icon-swap[data-state="a"] .loupe-icon[data-icon="a"],
+.loupe-icon-swap[data-state="b"] .loupe-icon[data-icon="b"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+.loupe-icon-swap[data-state="a"] .loupe-icon[data-icon="b"],
+.loupe-icon-swap[data-state="b"] .loupe-icon[data-icon="a"] {
+  opacity: 0;
+  filter: blur(2px);
+  transform: scale(0.4);
+}
+
+.loupe-success-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+}
+.loupe-success-check svg {
+  display: block;
+  overflow: visible;
+}
+.loupe-success-check svg path {
+  stroke-dasharray: 25;
+  stroke-dashoffset: 25;
+}
+.loupe-success-check[data-state="in"] {
+  animation:
+    loupe-check-fade 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    loupe-check-rotate 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    loupe-check-bob 420ms cubic-bezier(0.34, 1.35, 0.64, 1) forwards;
+}
+.loupe-success-check[data-state="in"] svg path {
+  animation: loupe-check-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+@keyframes loupe-check-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes loupe-check-rotate {
+  from { transform: rotate(28deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes loupe-check-bob {
+  from { translate: 0 5px; }
+  to { translate: 0 0; }
+}
+@keyframes loupe-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.loupe-digit-slot {
+  position: relative;
+  display: inline-block;
+  overflow: visible;
+}
+.loupe-digit-new {
+  display: inline-block;
+  animation: loupe-digit-in 200ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.loupe-digit-old {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  pointer-events: none;
+  animation: loupe-digit-out 200ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes loupe-digit-in {
+  from {
+    transform: translateY(calc(0.26em * var(--loupe-num-dir, 1)));
+    opacity: 0;
+    filter: blur(1.5px);
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes loupe-digit-out {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    transform: translateY(calc(0.26em * var(--loupe-num-dir, 1) * -1));
+    opacity: 0;
+    filter: blur(1.5px);
+  }
+}
+
+.loupe-tick-bar {
+  display: block;
+  width: 1px;
+  max-width: 100%;
+  height: 20px;
+  transform-origin: center;
+  transition:
+    transform 140ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 140ms ease;
+}
+
+@keyframes loupe-plate-fade {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+.loupe-plate-fade {
+  animation: loupe-plate-fade 150ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .loupe-btn-hover:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #F2F2EE;
+  }
+  .loupe-copy-hover:hover {
+    background-color: #2B2B28;
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.photo-modal-dialog,
+  dialog.photo-modal-dialog::backdrop,
+  .loupe-split-rail,
+  .loupe-split-rail-inner,
+  .loupe-icon-swap .loupe-icon,
+  .loupe-tick-bar {
+    transition: none !important;
+  }
+  .loupe-success-check,
+  .loupe-success-check svg path,
+  .loupe-digit-new,
+  .loupe-digit-old,
+  .loupe-plate-fade {
+    animation: none !important;
+  }
+  .loupe-success-check {
+    opacity: 1 !important;
+  }
+  .loupe-success-check svg path {
+    stroke-dashoffset: 0 !important;
+  }
+  .loupe-digit-old {
+    display: none !important;
   }
 }
 
@@ -611,7 +752,6 @@ dialog.host-drawer-dialog[open] {
 /* transitions.dev (18-texts-reveal + 07-panel-reveal) hover detail reveal */
 .plate-hover-overlay {
   position: absolute;
-  inset-x: 0;
   left: 0;
   right: 0;
   bottom: 0;

@@ -22,11 +22,7 @@ export default function NotFoundClient() {
       {/* Top Header */}
       <header className="w-full flex items-center justify-between gap-2 sm:gap-3 min-w-0">
         <Link href="/" className="inline-block cursor-pointer shrink-0">
-          <BrandMark
-            centerFactor={0}
-            showSubtitle={false}
-            alwaysCollapseSecondary={true}
-          />
+          <BrandMark alwaysCollapseSecondary={true} />
         </Link>
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="font-mono text-xs tabular-nums text-[#595854] shrink-0">

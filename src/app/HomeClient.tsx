@@ -9,19 +9,23 @@ import EditorialPhotobook, {
 import SiteFooter from "@/components/SiteFooter";
 import PhotoModal from "@/components/PhotoModal";
 import AtelierDrawer from "@/components/AtelierDrawer";
-import { galleryItems, gallerySections, PhotoItem } from "@/config/gallery";
+import { galleryItems, PhotoItem } from "@/config/gallery";
 import { triggerHaptic } from "@/utils/haptics";
 
 const VALID_SECTIONS = new Set(["all", "personal", "tu-photo", "psctu"]);
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (updateCallback: () => void) => {
+    ready?: Promise<void>;
     finished: Promise<void>;
   };
 };
 
 function canRunViewTransition(): boolean {
   if (typeof document === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  if (document.hidden) {
     return false;
   }
   const doc = document as ViewTransitionDocument;
@@ -53,46 +57,24 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
   const [activeSection, setActiveSection] = useState<string>("all");
   const [isAtelierOpen, setIsAtelierOpen] = useState<boolean>(false);
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoItem | null>(null);
-  const [transitioningPhotoId, setTransitioningPhotoId] = useState<
-    string | null
-  >(null);
 
-  const runViewTransition = useCallback(
-    (update: () => void, platePhotoId?: string) => {
-      if (!canRunViewTransition()) {
-        update();
-        return;
-      }
+  const runViewTransition = useCallback((update: () => void) => {
+    if (!canRunViewTransition()) {
+      update();
+      return;
+    }
 
-      const doc = document as ViewTransitionDocument;
-      if (platePhotoId) {
-        flushSync(() => {
-          setTransitioningPhotoId(platePhotoId);
-        });
-      }
-
-      try {
-        const transition = doc.startViewTransition!(() => {
-          flushSync(update);
-        });
-        transition.finished
-          .catch(() => {})
-          .finally(() => {
-            if (platePhotoId) {
-              setTransitioningPhotoId((current) =>
-                current === platePhotoId ? null : current
-              );
-            }
-          });
-      } catch {
-        update();
-        if (platePhotoId) {
-          setTransitioningPhotoId(null);
-        }
-      }
-    },
-    []
-  );
+    const doc = document as ViewTransitionDocument;
+    try {
+      const transition = doc.startViewTransition!(() => {
+        flushSync(update);
+      });
+      transition.ready?.catch(() => {});
+      transition.finished?.catch(() => {});
+    } catch {
+      update();
+    }
+  }, []);
 
   // Sync section, view mode & ?photo=<id> deep-link from URL & listen to popstate
   useEffect(() => {
@@ -125,21 +107,6 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
         : galleryItems.filter((item) => item.sectionId === activeSection);
     return orderPhotosByNarrative(filtered);
   }, [activeSection]);
-
-  // Compute section counts based on available gallery photos
-  const sectionCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      all: galleryItems.length,
-    };
-    gallerySections.forEach((sec) => {
-      if (sec.id !== "all") {
-        counts[sec.id] = galleryItems.filter(
-          (item) => item.sectionId === sec.id
-        ).length;
-      }
-    });
-    return counts;
-  }, []);
 
   const handleSelectSection = useCallback(
     (sectionId: string) => {
@@ -216,30 +183,6 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
     }
   }, [selectedPhoto, displayedPhotos, handleModalSelectPhoto]);
 
-  // Global keyboard shortcuts when modal/drawer closed: G (Monograph <-> Contact), I (Index <-> Monograph)
-  useEffect(() => {
-    if (selectedPhoto || isAtelierOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.repeat ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLElement && e.target.isContentEditable)
-      ) {
-        return;
-      }
-
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedPhoto, isAtelierOpen]);
-
   const collectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -278,7 +221,6 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
         onOpenAbout={() => setIsAtelierOpen(true)}
         onSelectSection={handleSelectSection}
         activeSection={activeSection}
-        counts={sectionCounts}
         isDrawerOpen={isAtelierOpen}
       />
 
@@ -288,18 +230,18 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
         </h1>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(collectionJsonLd).replace(/</g, "\\u003c"),
+          }}
         />
 
-        {/* 3-Mode Archival Exhibition Engine: Monograph | Contact Sheet | Archival Index */}
+        {/* Editorial Monograph Gallery */}
         <EditorialPhotobook
           items={displayedPhotos}
           collageSeed={collageSeed}
           activeSection={activeSection}
           onSelectPhoto={handleModalSelectPhoto}
           onSelectSection={handleSelectSection}
-          isModalOpen={Boolean(selectedPhoto) || isAtelierOpen}
-          transitioningPhotoId={transitioningPhotoId}
         />
       </main>
 
@@ -307,7 +249,6 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
       <SiteFooter
         activeSection={activeSection}
         onSelectSection={handleSelectSection}
-        counts={sectionCounts}
       />
 
       {/* Darkroom Loupe Lightbox with Split Frame Notes Rail & Tick Scrubber */}
@@ -318,9 +259,6 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
         onNext={handleModalNext}
         onPrev={handleModalPrev}
         onSelectPhoto={handleModalSelectPhoto}
-        isTransitioning={
-          selectedPhoto !== null && transitioningPhotoId === selectedPhoto.id
-        }
         currentIndex={
           selectedPhoto
             ? displayedPhotos.findIndex((p) => p.id === selectedPhoto.id) + 1
@@ -335,7 +273,6 @@ export default function Home({ collageSeed }: { collageSeed: number }) {
         onClose={() => setIsAtelierOpen(false)}
         activeSection={activeSection}
         onSelectSection={handleSelectSection}
-        counts={sectionCounts}
       />
     </div>
   );

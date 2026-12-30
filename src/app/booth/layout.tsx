@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Photo Booth — Chakarin Studio",
-  description: "9:16 editorial photo booth kiosk for events.",
+  description:
+    "9:16 editorial photo booth kiosk for events, instant QR delivery, and studio frames by Chakarin Studio.",
   manifest: "/studio-booth.webmanifest",
+  alternates: {
+    canonical: "https://chakarin.pics/booth",
+  },
   appleWebApp: {
     capable: true,
     title: "Studio Booth",

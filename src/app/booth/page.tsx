@@ -29,7 +29,10 @@ import type { BoothSession } from "@/utils/boothStore";
 import { triggerHaptic } from "@/utils/haptics";
 
 type BoothPhase = "idle" | "capturing" | "choosing-frame" | "rendering" | "result";
-type UploadState = "uploading" | "uploaded" | "offline";
+type UploadState = "uploading" | "uploaded" | "offline" | "failed";
+type UploadResult = "uploaded" | "retry" | "permanent";
+
+const PERMANENT_UPLOAD_STATUSES = new Set([400, 403, 413, 415, 422]);
 
 const CONFIG_STORAGE_KEY = "chakarin-booth-config-v1";
 const SESSIONS_STORAGE_KEY = "chakarin-booth-recent-v1";
@@ -160,6 +163,7 @@ export default function BoothPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const runTokenRef = useRef(0);
   const isFlushingRef = useRef(false);
+  const clearEpochRef = useRef(0);
   const configRef = useRef(config);
   const flashTimeoutRef = useRef<number | null>(null);
   const cameraRetryTimeoutRef = useRef<number | null>(null);
@@ -276,20 +280,36 @@ export default function BoothPage() {
     setCameraReady(false);
   }, [stopMediaTracks]);
 
-  // Upload helper with offline queue fallback
-  const uploadSessionToServer = useCallback(async (session: BoothSession): Promise<boolean> => {
+  // Upload helper with timeout and offline queue fallback
+  const uploadSessionToServer = useCallback(async (session: BoothSession): Promise<UploadResult> => {
+    const epoch = clearEpochRef.current;
     try {
       const res = await fetch("/api/booth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(session),
+        signal: AbortSignal.timeout(15_000),
       });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        if (PERMANENT_UPLOAD_STATUSES.has(res.status)) {
+          if (epoch === clearEpochRef.current) {
+            setUploadStatusMap((prev) => ({
+              ...prev,
+              [session.code]: "failed",
+            }));
+          }
+          return "permanent";
+        }
+        return "retry";
+      }
       const data = (await res.json().catch(() => null)) as
         | { ok?: boolean; code?: string }
         | null;
       const finalCode =
         data?.code && typeof data.code === "string" ? data.code : session.code;
+      if (epoch !== clearEpochRef.current) {
+        return "uploaded";
+      }
       if (finalCode !== session.code) {
         const updatedSession: BoothSession = { ...session, code: finalCode };
         setActiveSession((curr) =>
@@ -313,29 +333,34 @@ export default function BoothPage() {
         [session.code]: "uploaded",
         [finalCode]: "uploaded",
       }));
-      return true;
+      return "uploaded";
     } catch {
-      return false;
+      return "retry";
     }
   }, []);
 
   const flushPendingQueue = useCallback(async () => {
     if (isFlushingRef.current || pendingQueue.length === 0) return;
     isFlushingRef.current = true;
+    const epoch = clearEpochRef.current;
     try {
       const stillPending: BoothSession[] = [];
       for (const item of pendingQueue) {
-        const ok = await uploadSessionToServer(item);
-        if (!ok) {
+        if (epoch !== clearEpochRef.current) break;
+        const result = await uploadSessionToServer(item);
+        if (epoch !== clearEpochRef.current) break;
+        if (result === "retry") {
           stillPending.push(item);
           setUploadStatusMap((prev) => ({ ...prev, [item.code]: "offline" }));
         }
       }
-      const attempted = new Set(pendingQueue.map((item) => item.code));
-      setPendingQueue((current) => [
-        ...stillPending,
-        ...current.filter((item) => !attempted.has(item.code)),
-      ]);
+      if (epoch === clearEpochRef.current) {
+        const attempted = new Set(pendingQueue.map((item) => item.code));
+        setPendingQueue((current) => [
+          ...stillPending,
+          ...current.filter((item) => !attempted.has(item.code)),
+        ]);
+      }
     } finally {
       isFlushingRef.current = false;
     }
@@ -362,6 +387,44 @@ export default function BoothPage() {
     }
 
     let cancelled = false;
+    let activeStream: MediaStream | null = null;
+    let cleanupLoadedData: (() => void) | null = null;
+    const trackEndedCleanups: Array<() => void> = [];
+
+    const waitForVideoFrame = (video: HTMLVideoElement): Promise<void> => {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        const onReady = () => {
+          if (video.videoWidth > 0) {
+            cleanup();
+            resolve();
+          }
+        };
+        const onError = () => {
+          cleanup();
+          reject(new Error("Video stream failed to load"));
+        };
+        const timer = window.setTimeout(() => {
+          cleanup();
+          reject(new Error("Camera frame timeout"));
+        }, 8000);
+        const cleanup = () => {
+          window.clearTimeout(timer);
+          video.removeEventListener("loadeddata", onReady);
+          video.removeEventListener("resize", onReady);
+          video.removeEventListener("error", onError);
+        };
+        cleanupLoadedData = () => {
+          cleanup();
+          resolve();
+        };
+        video.addEventListener("loadeddata", onReady);
+        video.addEventListener("resize", onReady);
+        video.addEventListener("error", onError);
+      });
+    };
 
     async function startStream() {
       setCameraError(null);
@@ -394,15 +457,48 @@ export default function BoothPage() {
           return;
         }
 
+        activeStream = stream;
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
+
+        for (const track of stream.getVideoTracks()) {
+          const onTrackEnded = () => {
+            if (cancelled) return;
+            runTokenRef.current += 1;
+            stopMediaTracks();
+            setCameraReady(false);
+            setCameraError("การเชื่อมต่อกล้องถูกตัด กรุณาลองใหม่อีกครั้ง");
+          };
+          track.addEventListener("ended", onTrackEnded);
+          trackEndedCleanups.push(() => track.removeEventListener("ended", onTrackEnded));
         }
+
+        const video = videoRef.current;
+        if (!video) {
+          stream.getTracks().forEach((t) => t.stop());
+          setCameraError("ไม่พบพื้นที่แสดงภาพกล้อง กรุณาลองใหม่อีกครั้ง");
+          return;
+        }
+
+        video.srcObject = stream;
+        try {
+          await video.play();
+        } catch {
+          if (cancelled) return;
+          stopMediaTracks();
+          setCameraReady(false);
+          setCameraError("เบราว์เซอร์ไม่สามารถเปิดเล่นภาพกล้องได้ กรุณาลองใหม่อีกครั้ง");
+          return;
+        }
+
+        await waitForVideoFrame(video);
+        if (cancelled) return;
+
         setCameraReady(true);
         refreshCameras();
       } catch (err) {
         if (cancelled) return;
+        stopMediaTracks();
+        setCameraReady(false);
         const msg =
           err instanceof Error && err.name === "NotAllowedError"
             ? "ยังไม่ได้อนุญาตสิทธิ์การใช้งานกล้อง"
@@ -415,6 +511,11 @@ export default function BoothPage() {
 
     return () => {
       cancelled = true;
+      cleanupLoadedData?.();
+      for (const cleanup of trackEndedCleanups) cleanup();
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+      }
       stopMediaTracks();
     };
   }, [phase, isSimMode, selectedCameraId, stopMediaTracks, refreshCameras]);
@@ -561,6 +662,7 @@ export default function BoothPage() {
       boomerangFrames: rendered.boomerangFrames,
       eventTitle: activeConfig.eventTitle.trim() || "Chakarin Studio",
       eventDate: activeConfig.eventDate.trim(),
+      filter: activeConfig.filter,
       addYoursUrl: activeConfig.addYoursUrl.trim() || undefined,
       createdAt: Date.now(),
     };
@@ -588,10 +690,14 @@ export default function BoothPage() {
     setPhase("result");
 
     // Background upload (UI never blocks on network speed)
-    const uploaded = await uploadSessionToServer(session);
-    if (!uploaded) {
+    const uploadEpoch = clearEpochRef.current;
+    const uploadResult = await uploadSessionToServer(session);
+    if (uploadEpoch !== clearEpochRef.current) return;
+    if (uploadResult === "retry") {
       setUploadStatusMap((prev) => ({ ...prev, [code]: "offline" }));
       setPendingQueue((prev) => [...prev, session]);
+    } else if (uploadResult === "permanent") {
+      setUploadStatusMap((prev) => ({ ...prev, [code]: "failed" }));
     }
   }
 
@@ -619,6 +725,25 @@ export default function BoothPage() {
     setFramePreview("");
     setPhase("idle");
   }, [clearBoothTimers, stopCameraStream]);
+
+  // Release camera and reset cleanly when the tab is hidden or page is unloaded.
+  useEffect(() => {
+    if (phase !== "capturing") return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        cancelToIdle();
+      }
+    };
+    const onPageHide = () => {
+      cancelToIdle();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [phase, cancelToIdle]);
 
   // Keyboard / Bluetooth remote trigger (Space / Enter)
   useEffect(() => {
@@ -729,12 +854,16 @@ export default function BoothPage() {
 
       {/* PHASE 1: Eco Standby (camera sensor off) */}
       {phase === "idle" && (
-        <button
-          type="button"
-          onClick={startSession}
-          className="group relative flex flex-1 flex-col items-center justify-center px-6 pb-12 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF9500]"
-        >
-          <div className="max-w-lg space-y-5">
+        <section className="relative flex flex-1 flex-col items-center justify-center px-6 pb-12 text-center">
+          <button
+            type="button"
+            onClick={startSession}
+            aria-label={`แตะหน้าจอเพื่อถ่ายรูป — ${config.eventTitle || "Chakarin Studio"}`}
+            className="peer absolute inset-0 h-full w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF9500]"
+          >
+            <span className="sr-only">แตะหน้าจอเพื่อถ่ายรูป</span>
+          </button>
+          <div className="pointer-events-none relative z-10 max-w-lg space-y-5 peer-active:[&_.booth-cta]:scale-[0.96]">
             <h1 className="font-serif text-4xl font-normal italic tracking-tight text-[#F7F7F5] sm:text-5xl">
               {config.eventTitle || "Chakarin Studio"}
             </h1>
@@ -743,7 +872,7 @@ export default function BoothPage() {
             ) : null}
 
             <div className="pt-6">
-              <span className="inline-flex items-center gap-2.5 rounded-full bg-[#F7F7F5] px-7 py-3.5 text-base font-medium text-[#141413] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-active:scale-[0.96]">
+              <span className="booth-cta inline-flex items-center gap-2.5 rounded-full bg-[#F7F7F5] px-7 py-3.5 text-base font-medium text-[#141413] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]">
                 <Camera className="h-4 w-4" aria-hidden="true" />
                 <span>แตะหน้าจอเพื่อถ่ายรูป</span>
               </span>
@@ -755,7 +884,7 @@ export default function BoothPage() {
               </p>
             ) : null}
           </div>
-        </button>
+        </section>
       )}
 
       {/* PHASE 2: Capturing */}
@@ -928,6 +1057,8 @@ export default function BoothPage() {
                 {activeUploadState === "uploaded" && "สแกนคิวอาร์โค้ดเพื่อบันทึกลงมือถือ"}
                 {activeUploadState === "offline" &&
                   "ส่งรูปขึ้นเว็บไม่สำเร็จ บันทึกหรือแชร์รูปจากเครื่องนี้ได้"}
+                {activeUploadState === "failed" &&
+                  "ข้อมูลภาพไม่ผ่านการตรวจสอบ ส่งขึ้นเว็บไม่ได้ กรุณาบันทึกหรือแชร์จากเครื่องนี้"}
               </p>
               <span className="sr-only" role="status" aria-live="polite">
                 {shareFeedback ?? ""}
@@ -990,7 +1121,10 @@ export default function BoothPage() {
           setPhase("result");
         }}
         onClearRecent={() => {
+          clearEpochRef.current += 1;
           setRecentSessions([]);
+          setPendingQueue([]);
+          setUploadStatusMap({});
           try {
             localStorage.removeItem(SESSIONS_STORAGE_KEY);
             localStorage.removeItem(UPLOADED_CODES_STORAGE_KEY);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Download, RefreshCw } from "lucide-react";
 import { Instagram } from "@/components/SocialIcons";
 import StoryCardPreview from "@/components/booth/StoryCardPreview";
+import { renderBoomerangVideoBlob } from "@/utils/boothEngine";
 import { shareOrDownloadStory } from "@/utils/boothShare";
 import type { BoothSession } from "@/utils/boothStore";
 
@@ -27,6 +28,8 @@ function isSafeInstagramUrl(url: string): boolean {
   }
 }
 
+type GuestStatus = "ready" | "pending" | "not-found" | "timeout" | "error";
+
 interface GuestPhotoClientProps {
   code: string;
   initialSession: BoothSession | null;
@@ -37,13 +40,14 @@ export default function GuestPhotoClient({
   initialSession,
 }: GuestPhotoClientProps) {
   const [session, setSession] = useState<BoothSession | null>(initialSession);
-  const [status, setStatus] = useState<"ready" | "pending" | "not-found" | "timeout">(
+  const [status, setStatus] = useState<GuestStatus>(
     initialSession ? "ready" : "pending"
   );
   const [saving, setSaving] = useState(false);
   const [savedLabel, setSavedLabel] = useState<string | null>(null);
   const [pollSeed, setPollSeed] = useState(0);
   const savedTimerRef = useRef<number | null>(null);
+  const preRenderedVideoRef = useRef<{ blob: Blob; ext: string } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -54,40 +58,85 @@ export default function GuestPhotoClient({
     };
   }, []);
 
-  const fetchSession = useCallback(async (): Promise<"ready" | "pending" | "not-found"> => {
-    try {
-      const res = await fetch(`/api/booth/${encodeURIComponent(code)}`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { ok: boolean; session?: BoothSession };
-        if (data.ok && data.session) {
-          setSession(data.session);
-          setStatus("ready");
-          return "ready";
+  // Pre-render boomerang video in background so tapping Save preserves iOS user gesture.
+  useEffect(() => {
+    preRenderedVideoRef.current = null;
+    if (!session?.boomerangFrames || session.boomerangFrames.length <= 1) return;
+
+    let cancelled = false;
+    renderBoomerangVideoBlob(session.boomerangFrames)
+      .then((video) => {
+        if (!cancelled && video && video.blob.size > 0) {
+          preRenderedVideoRef.current = video;
         }
+      })
+      .catch(() => {
+        // On-demand fallback remains inside shareOrDownloadStory
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const fetchSession = useCallback(
+    async (
+      signal: AbortSignal
+    ): Promise<"ready" | "pending" | "not-found" | "error" | "aborted"> => {
+      const requestController = new AbortController();
+      const onParentAbort = () => requestController.abort();
+      if (signal.aborted) return "aborted";
+      signal.addEventListener("abort", onParentAbort, { once: true });
+      const timeoutId = window.setTimeout(() => requestController.abort(), 10_000);
+
+      try {
+        const res = await fetch(`/api/booth/${encodeURIComponent(code)}`, {
+          cache: "no-store",
+          signal: requestController.signal,
+        });
+        if (signal.aborted) return "aborted";
+
+        if (res.ok) {
+          const data = (await res.json()) as { ok: boolean; session?: BoothSession };
+          if (signal.aborted) return "aborted";
+          if (data.ok && data.session) {
+            setSession(data.session);
+            setStatus("ready");
+            return "ready";
+          }
+        }
+        if (res.status === 400) {
+          setStatus("not-found");
+          return "not-found";
+        }
+        if (res.status >= 500) {
+          setStatus("error");
+          return "error";
+        }
+        return "pending";
+      } catch {
+        if (signal.aborted) return "aborted";
+        return "pending";
+      } finally {
+        window.clearTimeout(timeoutId);
+        signal.removeEventListener("abort", onParentAbort);
       }
-      if (res.status === 400) {
-        setStatus("not-found");
-        return "not-found";
-      }
-      return "pending";
-    } catch {
-      return "pending";
-    }
-  }, [code]);
+    },
+    [code]
+  );
 
   useEffect(() => {
     if (session) return;
 
+    const controller = new AbortController();
     let cancelled = false;
     let attempts = 0;
     let pollTimerId: number | null = null;
     const maxAttempts = 25; // ~40 seconds of automatic retry for slow field networks
 
     async function poll() {
-      const result = await fetchSession();
-      if (cancelled || result !== "pending") return;
+      const result = await fetchSession(controller.signal);
+      if (cancelled || controller.signal.aborted || result !== "pending") return;
 
       attempts += 1;
       if (attempts >= maxAttempts) {
@@ -96,7 +145,7 @@ export default function GuestPhotoClient({
       }
       pollTimerId = window.setTimeout(() => {
         pollTimerId = null;
-        if (!cancelled) poll();
+        if (!cancelled && !controller.signal.aborted) poll();
       }, 1600);
     }
 
@@ -104,6 +153,7 @@ export default function GuestPhotoClient({
 
     return () => {
       cancelled = true;
+      controller.abort();
       if (pollTimerId !== null) {
         window.clearTimeout(pollTimerId);
       }
@@ -122,6 +172,7 @@ export default function GuestPhotoClient({
       const outcome = await shareOrDownloadStory({
         dataUrl: session.imageDataUrl,
         boomerangFrames: session.boomerangFrames,
+        preRenderedVideo: preRenderedVideoRef.current,
         title: session.eventTitle,
       });
       if (outcome === "shared" || outcome === "downloaded") {
@@ -233,13 +284,33 @@ export default function GuestPhotoClient({
               เปิดหน้านี้ค้างไว้สักครู่ หรือบุ๊กมาร์กไว้เปิดดูภายหลังได้
             </p>
           </div>
+        ) : status === "error" ? (
+          <div className="space-y-4 py-16 text-center" role="status" aria-live="polite">
+            <h1 className="text-base font-medium text-[#161615]">
+              เซิร์ฟเวอร์ขัดข้องชั่วคราว
+            </h1>
+            <p className="text-xs leading-relaxed text-[#66625B]">
+              ไม่สามารถดึงรูปภาพได้ในขณะนี้ กรุณาลองโหลดอีกครั้ง
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setStatus("pending");
+                setPollSeed((s) => s + 1);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#161615] px-5 py-3 text-sm font-medium text-[#F7F7F5] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.96]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>ลองโหลดอีกครั้ง</span>
+            </button>
+          </div>
         ) : status === "timeout" ? (
           <div className="space-y-4 py-16 text-center" role="status" aria-live="polite">
             <h1 className="text-base font-medium text-[#161615]">
-              รูปภาพกำลังส่งจากหน้างาน
+              ยังโหลดรูปภาพไม่สำเร็จ
             </h1>
             <p className="text-xs leading-relaxed text-[#66625B]">
-              สัญญาณอินเทอร์เน็ตที่บูธอาจช้าชั่วคราว กดโหลดซ้ำอีกครั้งได้
+              สัญญาณอินเทอร์เน็ตที่บูธอาจช้าชั่วคราว หรือลิงก์นี้อาจหมดอายุแล้ว (ภาพเก็บไว้ 7 วัน)
             </p>
             <button
               type="button"

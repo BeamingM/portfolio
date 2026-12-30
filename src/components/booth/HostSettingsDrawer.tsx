@@ -47,28 +47,15 @@ export default function HostSettingsDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pointerDownOutsideRef = useRef(false);
 
-  // Synchronize native <dialog> showModal()/close() & Lenis smooth scroll with React state
+  // Synchronize native <dialog> showModal()/close() with React state
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-
-    const lenis =
-      typeof window !== "undefined"
-        ? (window as unknown as { lenis?: { stop: () => void; start: () => void } }).lenis
-        : undefined;
 
     if (open) {
       if (!dialog.open) {
         dialog.showModal();
       }
-      if (lenis && typeof lenis.stop === "function") {
-        lenis.stop();
-      }
-      return () => {
-        if (lenis && typeof lenis.start === "function") {
-          lenis.start();
-        }
-      };
     } else if (dialog.open) {
       dialog.close();
     }
@@ -123,9 +110,6 @@ export default function HostSettingsDrawer({
       id="host-settings-drawer"
       closedby="any"
       aria-labelledby="booth-settings-title"
-      data-lenis-prevent="true"
-      data-lenis-prevent-wheel="true"
-      data-lenis-prevent-touch="true"
       onClose={() => {
         if (open) onClose();
       }}
@@ -294,14 +278,14 @@ export default function HostSettingsDrawer({
                         : "border-[#2E2E2B] bg-[#141413] text-[#D6D3CB] hover:border-[#4A4A44]"
                     }`}
                   >
-                    <div className="text-xs font-medium">{item.labelTh}</div>
-                    <div
-                      className={`mt-0.5 text-[11px] leading-snug ${
+                    <span className="block text-xs font-medium">{item.labelTh}</span>
+                    <span
+                      className={`mt-0.5 block text-[11px] leading-snug ${
                         active ? "text-[#4E4D49]" : "text-[#8E8B82]"
                       }`}
                     >
                       {item.descriptionTh}
-                    </div>
+                    </span>
                   </button>
                 );
               })}

@@ -36,7 +36,6 @@ export interface PhotoModalProps {
   onSelectPhoto?: (photo: PhotoItem) => void;
   currentIndex?: number;
   totalCount?: number;
-  isTransitioning?: boolean;
 }
 
 interface PhotoModalDialogProps {
@@ -49,7 +48,6 @@ interface PhotoModalDialogProps {
   onSelectPhoto?: (photo: PhotoItem) => void;
   currentIndex?: number;
   totalCount?: number;
-  isTransitioning?: boolean;
   zoomControlRef: MutableRefObject<{ isZoomed: () => boolean; resetZoom: () => void }>;
 }
 
@@ -130,275 +128,18 @@ function getOrientationLabel(orientation: PhotoItem["orientation"], lang: string
   return lang === "th" ? "แนวนอน" : "Landscape";
 }
 
-/**
- * Scoped Darkroom Loupe motion & micro-interaction styles:
- * - transitions-dev 06-modal open/close asymmetry (250ms in from scale 0.96 -> 150ms quiet out)
- * - transitions-dev 07-panel-reveal split inspection rail (400ms open / 350ms close)
- * - transitions-dev 09-icon-swap (ZoomIn <-> ZoomOut)
- * - transitions-dev 10-success-check (calibrated path length = 25 for Copy Link confirmation)
- * - transitions-dev 36-number-subtle-change / t-number-roll (per-digit frame counter roll)
- * - Dial tick bars animating strictly via transform: scaleY() (never height)
- * - Hover highlights gated behind @media (hover: hover) and (pointer: fine)
- * - Full @media (prefers-reduced-motion: reduce) fallbacks
- */
-const LOUPE_STYLES = `
-dialog#photo-modal.photo-modal-dialog {
-  background: transparent;
-  opacity: 0;
-  transform: scale(0.96);
-  transform-origin: center center;
-  transition:
-    opacity var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    transform var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    overlay var(--t-duration-quick, 150ms) allow-discrete,
-    display var(--t-duration-quick, 150ms) allow-discrete;
+function isSelectionInsideNotes(): boolean {
+  if (typeof window === "undefined") return false;
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.toString().length === 0) return false;
+  const getEl = (node: Node | null) =>
+    node instanceof Element ? node : node?.parentElement ?? null;
+  const anchorEl = getEl(sel.anchorNode);
+  const focusEl = getEl(sel.focusNode);
+  const inNotes = (el: Element | null) =>
+    Boolean(el?.closest("#loupe-inspection-rail, #loupe-mobile-notes"));
+  return inNotes(anchorEl) && inNotes(focusEl);
 }
-dialog#photo-modal.photo-modal-dialog[open] {
-  display: flex;
-  flex-direction: column;
-  opacity: 1;
-  transform: scale(1);
-  transition:
-    opacity var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    transform var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    overlay var(--t-duration-fast, 250ms) allow-discrete,
-    display var(--t-duration-fast, 250ms) allow-discrete;
-}
-dialog#photo-modal.photo-modal-dialog::backdrop {
-  background: rgba(13, 13, 12, 0.96);
-  opacity: 0;
-  transition:
-    opacity var(--t-duration-quick, 150ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    overlay var(--t-duration-quick, 150ms) allow-discrete,
-    display var(--t-duration-quick, 150ms) allow-discrete;
-}
-dialog#photo-modal.photo-modal-dialog[open]::backdrop {
-  opacity: 1;
-  transition:
-    opacity var(--t-duration-fast, 250ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    overlay var(--t-duration-fast, 250ms) allow-discrete,
-    display var(--t-duration-fast, 250ms) allow-discrete;
-}
-@starting-style {
-  dialog#photo-modal.photo-modal-dialog[open] {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  dialog#photo-modal.photo-modal-dialog[open]::backdrop {
-    opacity: 0;
-  }
-}
-
-.loupe-split-rail {
-  width: 0;
-  opacity: 0;
-  border-left-width: 0;
-  transition:
-    width var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    opacity var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-.loupe-split-rail[data-open="true"] {
-  width: 360px;
-  opacity: 1;
-  border-left-width: 1px;
-  transition:
-    width var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    opacity var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-@media (min-width: 1280px) {
-  .loupe-split-rail[data-open="true"] {
-    width: 376px;
-  }
-}
-.loupe-split-rail-inner {
-  transform: translateX(20px);
-  opacity: 0;
-  filter: blur(2px);
-  transition:
-    transform var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    opacity var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    filter var(--t-duration-medium, 350ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-.loupe-split-rail[data-open="true"] .loupe-split-rail-inner {
-  transform: translateX(0);
-  opacity: 1;
-  filter: blur(0);
-  transition:
-    transform var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    opacity var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    filter var(--t-duration-slow, 400ms) var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-
-@media (width < 64rem) {
-  @supports (height: 1cqh) {
-    .loupe-image-with-notes {
-      max-height: calc(100cqh - 1.5rem);
-    }
-  }
-}
-
-.loupe-icon-swap {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-}
-.loupe-icon-swap .loupe-icon {
-  grid-area: 1 / 1;
-  transition:
-    opacity var(--t-duration-fast, 250ms) ease-in-out,
-    filter var(--t-duration-fast, 250ms) ease-in-out,
-    transform var(--t-duration-fast, 250ms) ease-in-out;
-}
-.loupe-icon-swap[data-state="a"] .loupe-icon[data-icon="a"],
-.loupe-icon-swap[data-state="b"] .loupe-icon[data-icon="b"] {
-  opacity: 1;
-  filter: blur(0);
-  transform: scale(1);
-}
-.loupe-icon-swap[data-state="a"] .loupe-icon[data-icon="b"],
-.loupe-icon-swap[data-state="b"] .loupe-icon[data-icon="a"] {
-  opacity: 0;
-  filter: blur(2px);
-  transform: scale(0.4);
-}
-
-.loupe-success-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transform-origin: center;
-}
-.loupe-success-check svg {
-  display: block;
-  overflow: visible;
-}
-.loupe-success-check svg path {
-  stroke-dasharray: 25;
-  stroke-dashoffset: 25;
-}
-.loupe-success-check[data-state="in"] {
-  animation:
-    loupe-check-fade 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
-    loupe-check-rotate 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
-    loupe-check-bob 420ms cubic-bezier(0.34, 1.35, 0.64, 1) forwards;
-}
-.loupe-success-check[data-state="in"] svg path {
-  animation: loupe-check-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
-}
-@keyframes loupe-check-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes loupe-check-rotate {
-  from { transform: rotate(28deg); }
-  to { transform: rotate(0deg); }
-}
-@keyframes loupe-check-bob {
-  from { translate: 0 5px; }
-  to { translate: 0 0; }
-}
-@keyframes loupe-check-draw {
-  to { stroke-dashoffset: 0; }
-}
-
-.loupe-digit-slot {
-  position: relative;
-  display: inline-block;
-  overflow: visible;
-}
-.loupe-digit-new {
-  display: inline-block;
-  animation: loupe-digit-in 200ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-.loupe-digit-old {
-  position: absolute;
-  inset: 0;
-  text-align: center;
-  pointer-events: none;
-  animation: loupe-digit-out 200ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-@keyframes loupe-digit-in {
-  from {
-    transform: translateY(calc(0.26em * var(--loupe-num-dir, 1)));
-    opacity: 0;
-    filter: blur(1.5px);
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-@keyframes loupe-digit-out {
-  from {
-    transform: translateY(0);
-    opacity: 1;
-    filter: blur(0);
-  }
-  to {
-    transform: translateY(calc(0.26em * var(--loupe-num-dir, 1) * -1));
-    opacity: 0;
-    filter: blur(1.5px);
-  }
-}
-
-.loupe-tick-bar {
-  display: block;
-  width: 1px;
-  max-width: 100%;
-  height: 20px;
-  transform-origin: center;
-  transition:
-    transform 140ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
-    background-color 140ms ease;
-}
-
-@keyframes loupe-plate-fade {
-  from { opacity: 0.72; }
-  to { opacity: 1; }
-}
-.loupe-plate-fade {
-  animation: loupe-plate-fade 150ms var(--t-ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .loupe-btn-hover:hover {
-    background-color: rgba(255, 255, 255, 0.14);
-    color: #F2F2EE;
-  }
-  .loupe-copy-hover:hover {
-    background-color: #2B2B28;
-    border-color: rgba(255, 255, 255, 0.22);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  dialog#photo-modal.photo-modal-dialog,
-  dialog#photo-modal.photo-modal-dialog::backdrop,
-  .loupe-split-rail,
-  .loupe-split-rail-inner,
-  .loupe-icon-swap .loupe-icon,
-  .loupe-tick-bar {
-    transition: none !important;
-  }
-  .loupe-success-check,
-  .loupe-success-check svg path,
-  .loupe-digit-new,
-  .loupe-digit-old,
-  .loupe-plate-fade {
-    animation: none !important;
-  }
-  .loupe-success-check {
-    opacity: 1 !important;
-  }
-  .loupe-success-check svg path {
-    stroke-dashoffset: 0 !important;
-  }
-  .loupe-digit-old {
-    display: none !important;
-  }
-}
-`;
 
 function AnimatedCheckIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
@@ -428,7 +169,6 @@ function PhotoModalDialog({
   onSelectPhoto,
   currentIndex,
   totalCount,
-  isTransitioning,
   zoomControlRef,
 }: PhotoModalDialogProps) {
   const { lang } = useLanguage();
@@ -436,7 +176,6 @@ function PhotoModalDialog({
   const modalSurfaceRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageContainerRef = useRef<HTMLDivElement>(null);
-  const scrubberTrackRef = useRef<HTMLDivElement>(null);
   const shieldPointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const stagePointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const lastZoomToggleRef = useRef<{ time: number; zoomedIn: boolean }>({
@@ -446,6 +185,38 @@ function PhotoModalDialog({
   const allowProgrammaticCopyRef = useRef<boolean>(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastNavTimeRef = useRef<number>(0);
+
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [stageBox, setStageBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const style = window.getComputedStyle(stage);
+      const padX =
+        (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const padY =
+        (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const w = Math.max(0, stage.clientWidth - padX);
+      const h = Math.max(0, stage.clientHeight - padY);
+      setStageBox((prev) =>
+        Math.abs(prev.w - w) < 0.5 && Math.abs(prev.h - h) < 0.5 ? prev : { w, h }
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [isActive]);
 
   // Move focus cleanly to close button when photo modal content mounts inside <dialog>
   useEffect(() => {
@@ -469,11 +240,8 @@ function PhotoModalDialog({
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
   const [copySeq, setCopySeq] = useState<number>(0);
 
-  // Dial Tick Scrubber state
+  // Dial Tick Scrubber hover readout state
   const [hoveredTickIdx, setHoveredTickIdx] = useState<number | null>(null);
-  const [isScrubbing, setIsScrubbing] = useState<boolean>(false);
-  const isScrubbingRef = useRef<boolean>(false);
-  const lastScrubbedIdxRef = useRef<number>(-1);
 
   // Frame navigation cadence: instant 0ms on rapid keyboard repeat or dial drag-scrubbing
   const [isInstantNav, setIsInstantNav] = useState<boolean>(true);
@@ -545,13 +313,21 @@ function PhotoModalDialog({
     });
   }
 
-  // Reset zoom, dismiss & copy state whenever navigating between photos (render-phase state adjustment)
+  // Reset zoom, dismiss & copy state whenever navigating between photos or reopening modal
   const [prevPhotoId, setPrevPhotoId] = useState(photo.id);
   const [prevIsActive, setPrevIsActive] = useState(isActive);
   if (prevIsActive !== isActive) {
     setPrevIsActive(isActive);
     if (isActive) {
       setShowInfo(false);
+      setTransform({ scale: 1, x: 0, y: 0 });
+      setIsTransforming(false);
+      setIsDragging(false);
+      setDismissY(0);
+      setIsDismissDragging(false);
+      setIsDismissSnapping(false);
+      setCopyStatus("idle");
+      setHoveredTickIdx(null);
     }
   }
   if (prevPhotoId !== photo.id) {
@@ -565,7 +341,7 @@ function PhotoModalDialog({
     setCopyStatus("idle");
   }
 
-  // Synchronize mutable refs on photo change outside render phase
+  // Synchronize mutable refs on photo change or reopen outside render phase
   useEffect(() => {
     scaleRef.current = 1;
     panRef.current = { x: 0, y: 0 };
@@ -575,7 +351,7 @@ function PhotoModalDialog({
       clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
     }
-  }, [photo.id]);
+  }, [photo.id, isActive]);
 
   // Cleanup timeouts on unmount
   useEffect(() => {
@@ -601,10 +377,12 @@ function PhotoModalDialog({
     });
   }, [photo.id, photos, isActive]);
 
-  // Silent protection: intercept copy event while lightbox is open (except programmatic Copy Link fallback)
+  // Silent protection: intercept copy on images while allowing note text selection copy
   useEffect(() => {
     const handleCopy = (e: ClipboardEvent) => {
-      if (!isActive || allowProgrammaticCopyRef.current) return;
+      if (!isActive || allowProgrammaticCopyRef.current || isSelectionInsideNotes()) {
+        return;
+      }
       e.preventDefault();
     };
     window.addEventListener("copy", handleCopy);
@@ -936,12 +714,15 @@ function PhotoModalDialog({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isActive) return;
 
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        (e.key === "s" || e.key === "S" || e.key === "c" || e.key === "C")
-      ) {
-        // Silently block Save Page and Copy hotkeys
+      if ((e.metaKey || e.ctrlKey) && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && (e.key === "c" || e.key === "C")) {
+        if (!isSelectionInsideNotes()) {
+          e.preventDefault();
+        }
         return;
       }
 
@@ -1198,19 +979,7 @@ function PhotoModalDialog({
     touchStateRef.current = null;
   };
 
-  // Dial Scrubber helper: map pointer clientX -> tick index
-  const getTickIndexFromClientX = useCallback(
-    (clientX: number): number => {
-      const track = scrubberTrackRef.current;
-      if (!track || activeList.length <= 1) return 0;
-      const rect = track.getBoundingClientRect();
-      if (rect.width <= 0) return 0;
-      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-      return Math.round(ratio * (activeList.length - 1));
-    },
-    [activeList.length]
-  );
-
+  // Dial Scrubber helper: select frame by index
   const selectTickPhoto = useCallback(
     (idx: number, instant: boolean) => {
       if (!onSelectPhoto || idx < 0 || idx >= activeList.length) return;
@@ -1223,57 +992,16 @@ function PhotoModalDialog({
     [onSelectPhoto, activeList, photo.id]
   );
 
-  const handleScrubberPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    if (!onSelectPhoto || e.button !== 0) return;
-    isScrubbingRef.current = true;
-    setIsScrubbing(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events without active pointer id
-    }
-    const idx = getTickIndexFromClientX(e.clientX);
-    lastScrubbedIdxRef.current = idx;
-    if (e.pointerType === "mouse") {
-      setHoveredTickIdx(idx);
-    }
-    selectTickPhoto(idx, false);
-  };
-
-  const handleScrubberPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const idx = getTickIndexFromClientX(e.clientX);
-
-    // Desktop fine-pointer proximity wake (strictly gated behind hover: hover & pointer: fine)
-    if (
-      e.pointerType === "mouse" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(hover: hover) and (pointer: fine)").matches
-    ) {
-      setHoveredTickIdx(idx);
-    }
-
-    if (isScrubbingRef.current && onSelectPhoto) {
-      if (idx !== lastScrubbedIdxRef.current) {
-        lastScrubbedIdxRef.current = idx;
-        selectTickPhoto(idx, true);
-      }
-    }
-  };
-
-  const handleScrubberPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isScrubbingRef.current) return;
-    isScrubbingRef.current = false;
-    setIsScrubbing(false);
-    lastScrubbedIdxRef.current = -1;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // Ignore synthetic events
-    }
-  };
+  const getTickIndexFromPointer = useCallback(
+    (el: HTMLElement, clientX: number): number => {
+      if (activeList.length <= 1) return 0;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return 0;
+      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      return Math.round(ratio * (activeList.length - 1));
+    },
+    [activeList.length]
+  );
 
   // Localized copy & paired TH/EN titles
   const primaryTitle = lang === "th" && photo.titleTh ? photo.titleTh : photo.title;
@@ -1351,6 +1079,26 @@ function PhotoModalDialog({
 
   const isCopied = copyStatus === "copied";
   const canJumpTicks = Boolean(onSelectPhoto);
+  const photoW = photo.width || 2400;
+  const photoH = photo.height || 1600;
+  const photoRatio = photoW / photoH;
+  const fitSize =
+    stageBox.w > 0 && stageBox.h > 0
+      ? stageBox.w / stageBox.h > photoRatio
+        ? { width: stageBox.h * photoRatio, height: stageBox.h }
+        : { width: stageBox.w, height: stageBox.w / photoRatio }
+      : null;
+  const isAtRestTransform =
+    transform.x === 0 &&
+    transform.y === 0 &&
+    dismissY === 0 &&
+    transform.scale === 1 &&
+    dismissScale === 1;
+  const activeNotesPanelId = showInfo
+    ? isDesktop
+      ? "loupe-inspection-rail"
+      : "loupe-mobile-notes"
+    : undefined;
 
   return (
     <div
@@ -1428,7 +1176,7 @@ function PhotoModalDialog({
               type="button"
               aria-pressed={showInfo}
               aria-expanded={showInfo}
-              aria-controls="loupe-inspection-rail loupe-mobile-notes"
+              aria-controls={activeNotesPanelId}
               className={`h-11 min-w-11 px-2.5 rounded-md focus-visible:outline-offset-[-3px] transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 text-[12px] font-medium ${
                 showInfo
                   ? "bg-white/14 text-[#F2F2EE]"
@@ -1526,7 +1274,7 @@ function PhotoModalDialog({
             }
           }}
           style={{ touchAction: "none" }}
-          className="flex-1 min-w-0 min-h-0 h-full relative flex items-center justify-center [container-type:size] px-2 py-2 sm:px-14 sm:py-3 lg:px-16 lg:py-4 overflow-hidden select-none cursor-default touch-none"
+          className="flex-1 min-w-0 min-h-0 h-full relative flex items-center justify-center px-2 py-2 sm:px-14 sm:py-3 lg:px-16 lg:py-4 overflow-hidden select-none cursor-default touch-none"
         >
           {/* Prev / Next Navigation Chevrons — anchored inside the Left Stage so Next never overlaps Desktop Rail */}
           {onPrev && (
@@ -1566,16 +1314,20 @@ function PhotoModalDialog({
           {/* Raw Unframed Photograph Plate (0px sharp corners, .plate-edge-dark, zero glass over image) */}
           <div
             key={photo.id}
-            className={`relative max-w-full max-h-full flex items-center justify-center select-none ${
+            className={`relative w-full h-full flex items-center justify-center select-none ${
               isInstantNav ? "" : "loupe-plate-fade"
             }`}
           >
             <div
               ref={imageContainerRef}
               style={{
-                transform: `translate3d(${transform.x}px, ${transform.y + dismissY}px, 0) scale(${
-                  transform.scale * dismissScale
-                })`,
+                width: fitSize ? `${Math.round(fitSize.width)}px` : undefined,
+                height: fitSize ? `${Math.round(fitSize.height)}px` : undefined,
+                transform: isAtRestTransform
+                  ? undefined
+                  : `translate3d(${transform.x}px, ${transform.y + dismissY}px, 0) scale(${
+                      transform.scale * dismissScale
+                    })`,
                 transformOrigin: "center center",
                 transition:
                   isTransforming || isDismissDragging
@@ -1584,24 +1336,26 @@ function PhotoModalDialog({
                     ? "transform 0.34s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1)"
                     : "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)",
                 willChange: isTransforming || isDismissDragging || isZoomed ? "transform" : undefined,
-                outline: "1px solid oklch(1 0 0 / 0.1)",
-                outlineOffset: "-1px",
-                viewTransitionName: isTransitioning ? "active-plate" : undefined,
               }}
               className="relative inline-flex items-center justify-center max-w-full max-h-full rounded-none plate-edge-dark"
             >
               <Image
                 src={photo.src}
                 alt={photo.alt}
-                width={photo.width || 2400}
-                height={photo.height || 1600}
+                width={photoW}
+                height={photoH}
                 preload
                 loading="eager"
+                decoding="sync"
                 fetchPriority="high"
                 unoptimized
                 draggable={false}
                 data-protected="true"
-                className={`${showInfo ? "loupe-image-with-notes" : ""} block max-h-[calc(100dvh-124px)] sm:max-h-[calc(100dvh-136px)] max-w-full w-auto h-auto object-contain rounded-none select-none pointer-events-none`}
+                className={
+                  fitSize
+                    ? "block w-full h-full object-contain rounded-none select-none pointer-events-none"
+                    : "block max-h-[calc(100dvh-124px)] sm:max-h-[calc(100dvh-136px)] max-w-full w-auto h-auto object-contain rounded-none select-none pointer-events-none"
+                }
               />
 
               {/* Silent Anti-Theft Protection Shield with Click / Double-Click Zoom & Drag-to-Pan */}
@@ -1654,7 +1408,7 @@ function PhotoModalDialog({
         >
           <div
             style={{ touchAction: "pan-y" }}
-            className="w-[360px] xl:w-[376px] h-full flex flex-col overflow-y-auto overscroll-contain loupe-split-rail-inner"
+            className="w-[360px] xl:w-[376px] h-full flex flex-col overflow-y-auto overscroll-contain select-text loupe-split-rail-inner"
           >
             {/* Rail Header */}
             <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
@@ -1668,10 +1422,10 @@ function PhotoModalDialog({
                   triggerHaptic("light");
                   setShowInfo(false);
                 }}
-                className="w-7 h-7 rounded-full text-[#8E8D88] loupe-btn-hover flex items-center justify-center cursor-pointer transition-colors active:scale-[0.97]"
+                className="size-10 rounded-full text-[#8E8D88] loupe-btn-hover flex items-center justify-center cursor-pointer transition-colors active:scale-[0.97]"
                 aria-label={lang === "th" ? "ปิดแผงรายละเอียดภาพ" : "Close inspection panel"}
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -1771,7 +1525,7 @@ function PhotoModalDialog({
                 </span>
               </button>
 
-              <div className="flex items-center justify-between font-mono text-[10.5px] text-[#8E8D88]/80 pt-1">
+              <div className="flex items-center justify-between font-mono text-[11px] text-[#8E8D88] pt-1">
                 <span>←/→ {lang === "th" ? "เลื่อน" : "Step"}</span>
                 <span>Z {lang === "th" ? "ขยาย" : "Zoom"}</span>
                 <span>I {lang === "th" ? "ข้อมูล" : "Info"}</span>
@@ -1887,55 +1641,26 @@ function PhotoModalDialog({
               </div>
             )}
 
-            <div
-              ref={scrubberTrackRef}
-              role={canJumpTicks ? "group" : "progressbar"}
-              aria-label={lang === "th" ? "แถบเลือกเฟรมภาพ" : "Frame dial scrubber"}
-              aria-valuemin={!canJumpTicks ? 1 : undefined}
-              aria-valuemax={!canJumpTicks ? computedTotal : undefined}
-              aria-valuenow={!canJumpTicks ? computedIndex : undefined}
-              onPointerDown={handleScrubberPointerDown}
-              onPointerMove={handleScrubberPointerMove}
-              onPointerUp={handleScrubberPointerUp}
-              onPointerCancel={handleScrubberPointerUp}
-              onPointerLeave={() => {
-                setHoveredTickIdx(null);
-                if (isScrubbingRef.current) {
-                  isScrubbingRef.current = false;
-                  setIsScrubbing(false);
-                }
-              }}
-              onTouchStart={(e) => e.stopPropagation()}
-              onTouchMove={(e) => e.stopPropagation()}
-              onTouchEnd={(e) => e.stopPropagation()}
-              className={`w-full h-9 flex items-center justify-between select-none touch-none ${
-                canJumpTicks ? (isScrubbing ? "cursor-grabbing" : "cursor-ew-resize") : "cursor-default"
-              }`}
-            >
-              {activeList.map((item, idx) => {
-                const isCurrent = idx === activeIdx;
-                const isHovered = hoveredTickIdx === idx;
-                const scaleY = isCurrent ? 0.55 : isHovered ? 0.4 : 0.16;
-                const tickColor = isCurrent || isHovered
-                  ? "#F2F2EE"
-                  : "rgba(242, 242, 238, 0.28)";
+            <div className="relative w-full h-11 flex items-center select-none touch-none rounded-sm focus-within:outline-2 focus-within:outline-[#E59838] focus-within:outline-offset-2">
+              <div
+                aria-hidden="true"
+                className="w-full h-9 flex items-center justify-between pointer-events-none"
+              >
+                {activeList.map((item, idx) => {
+                  const isCurrent = idx === activeIdx;
+                  const isHovered = hoveredTickIdx === idx;
+                  const scaleY = isCurrent ? 0.55 : isHovered ? 0.4 : 0.16;
+                  const tickColor =
+                    isCurrent || isHovered
+                      ? "#F2F2EE"
+                      : "rgba(242, 242, 238, 0.28)";
 
-                const itemTitle = lang === "th" && item.titleTh ? item.titleTh : item.title;
-
-                if (canJumpTicks) {
                   return (
-                    <button
+                    <span
                       key={item.id}
-                      type="button"
                       data-scrubber-tick={idx}
                       data-photo-id={item.id}
-                      aria-current={isCurrent ? "true" : undefined}
-                      aria-label={`${String(idx + 1).padStart(2, "0")}/${paddedTotal}: ${itemTitle}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        selectTickPhoto(idx, false);
-                      }}
-                      className="flex-1 min-w-0 h-full flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-1 focus-visible:outline-white"
+                      className="flex-1 min-w-0 h-full flex items-center justify-center"
                     >
                       <span
                         className="loupe-tick-bar"
@@ -1944,32 +1669,50 @@ function PhotoModalDialog({
                           backgroundColor: tickColor,
                         }}
                       />
-                    </button>
+                    </span>
                   );
-                }
+                })}
+              </div>
 
-                return (
-                  <span
-                    key={item.id}
-                    data-scrubber-tick={idx}
-                    data-photo-id={item.id}
-                    aria-hidden="true"
-                    className="flex-1 min-w-0 h-full flex items-center justify-center"
-                  >
-                    <span
-                      className="loupe-tick-bar"
-                      style={{
-                        transform: `scaleY(${scaleY})`,
-                        backgroundColor: tickColor,
-                      }}
-                    />
-                  </span>
-                );
-              })}
+              <input
+                type="range"
+                min={1}
+                max={Math.max(1, computedTotal)}
+                step={1}
+                value={computedIndex}
+                disabled={activeList.length <= 1 || !canJumpTicks}
+                aria-label={lang === "th" ? "แถบเลือกเฟรมภาพ" : "Frame dial scrubber"}
+                aria-valuetext={`${computedIndex} / ${computedTotal}: ${primaryTitle}`}
+                onChange={(e) => {
+                  const nextIdx = Number(e.target.value) - 1;
+                  selectTickPhoto(nextIdx, true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    e.stopPropagation();
+                  }
+                }}
+                onPointerMove={(e) => {
+                  if (
+                    e.pointerType === "mouse" &&
+                    typeof window !== "undefined" &&
+                    window.matchMedia("(hover: hover) and (pointer: fine)").matches
+                  ) {
+                    setHoveredTickIdx(getTickIndexFromPointer(e.currentTarget, e.clientX));
+                  }
+                }}
+                onPointerLeave={() => setHoveredTickIdx(null)}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchMove={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                className={`absolute inset-0 w-full h-full opacity-0 m-0 ${
+                  canJumpTicks ? "cursor-ew-resize" : "cursor-default"
+                }`}
+              />
             </div>
           </div>
 
-          {/* Crisp Tabular Frame Counter (04 / 54) with t-number-roll (0ms on rapid key repeat) */}
+          {/* Crisp Tabular Frame Counter (04 / 71) with t-number-roll (0ms on rapid key repeat) */}
           <div className="shrink-0 lg:flex-1 flex items-center justify-end">
             <span
               data-loupe-counter="true"
@@ -2022,7 +1765,6 @@ export default function PhotoModal({
   onSelectPhoto,
   currentIndex,
   totalCount,
-  isTransitioning,
 }: PhotoModalProps) {
   const { lang } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -2057,29 +1799,16 @@ export default function PhotoModal({
     return () => window.clearTimeout(timer);
   }, [photo]);
 
-  // Synchronize native <dialog> showModal()/close() & optional window.lenis compatibility
+  // Synchronize native <dialog> showModal()/close()
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-
-    const lenis =
-      typeof window !== "undefined"
-        ? (window as unknown as { lenis?: { stop: () => void; start: () => void } }).lenis
-        : undefined;
 
     if (photo) {
       isClosingRef.current = false;
       if (!dialog.open) {
         dialog.showModal();
       }
-      if (lenis && typeof lenis.stop === "function") {
-        lenis.stop();
-      }
-      return () => {
-        if (lenis && typeof lenis.start === "function") {
-          lenis.start();
-        }
-      };
     } else if (dialog.open) {
       isClosingRef.current = true;
       dialog.close();
@@ -2143,8 +1872,6 @@ export default function PhotoModal({
       id="photo-modal"
       closedby="any"
       aria-label={`${lang === "th" ? "ดูภาพถ่าย" : "Photo view"}: ${displayTitle}`}
-      data-lenis-prevent="true"
-      data-lenis-prevent-wheel="true"
       onCancel={(e) => {
         if (zoomControlRef.current.isZoomed() && e.cancelable) {
           e.preventDefault();
@@ -2161,7 +1888,6 @@ export default function PhotoModal({
       }}
       className="photo-modal-dialog fixed inset-0 w-screen max-w-none h-[100dvh] max-h-none m-0 p-0 border-0 bg-transparent overflow-hidden overscroll-contain z-[60]"
     >
-      <style>{LOUPE_STYLES}</style>
       {activePhoto && (
         <PhotoModalDialog
           key="photo-modal-shell"
@@ -2174,7 +1900,6 @@ export default function PhotoModal({
           onSelectPhoto={onSelectPhoto}
           currentIndex={currentIndex}
           totalCount={totalCount}
-          isTransitioning={isTransitioning}
           zoomControlRef={zoomControlRef}
         />
       )}

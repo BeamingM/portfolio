@@ -27,7 +27,7 @@ const translations: Record<string, { th: string; en: string }> = {
 };
 
 const LanguageContext = createContext<LanguageContextType>({
-  lang: "th",
+  lang: "en",
   setLang: () => {},
   toggleLang: () => {},
   t: (key: string) => key,

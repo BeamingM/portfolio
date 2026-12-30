@@ -26,7 +26,7 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const CACHE_DIR = "/tmp/chakarin-booth-cache";
 const RESOLVED_CACHE_DIR = path.resolve(CACHE_DIR);
 const LOCAL_CODE_REGEX = /^[a-f0-9]{32}$/;
-const VALID_CACHE_FILE_REGEX = /^(?:[a-z0-9]{4,8}|[a-f0-9]{32}(?:[a-f0-9]{32})?)\.json$/;
+const VALID_CACHE_FILE_REGEX = /^[a-f0-9]{32}\.json$/;
 
 function getSessionFilePath(normalizedCode: string): string {
   if (!LOCAL_CODE_REGEX.test(normalizedCode)) {
@@ -68,10 +68,30 @@ function getRedisConfig(): { url: string; token: string } | null {
     process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
   const token =
     process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
-  if (url && token) {
-    return { url: url.replace(/\/+$/, ""), token };
+  if (!url || !token) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("Invalid Booth KV REST URL");
   }
-  return null;
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Invalid Booth KV REST URL");
+  }
+  return { url: url.replace(/\/+$/, ""), token };
+}
+
+function isSameSessionPayload(a: BoothSession, b: BoothSession): boolean {
+  return (
+    a.code === b.code &&
+    a.imageDataUrl === b.imageDataUrl &&
+    JSON.stringify(a.boomerangFrames ?? null) === JSON.stringify(b.boomerangFrames ?? null) &&
+    a.eventTitle === b.eventTitle &&
+    a.eventDate === b.eventDate &&
+    (a.filter ?? null) === (b.filter ?? null) &&
+    (a.addYoursUrl ?? null) === (b.addYoursUrl ?? null)
+  );
 }
 
 function pruneLocalStore(): void {
@@ -215,7 +235,7 @@ export async function saveBoothSession(session: BoothSession): Promise<void> {
     if (response.ok) return;
     if (response.status === 412 || response.status === 409) {
       const existing = await readBoothBlob(blobUrl);
-      if (existing && JSON.stringify(existing) === body) return;
+      if (existing && isSameSessionPayload(existing, entry)) return;
     }
     throw new Error("Booth Blob Storage write failed");
   }
@@ -251,16 +271,21 @@ export async function saveBoothSession(session: BoothSession): Promise<void> {
   const redis = getRedisConfig();
   if (redis) {
     const ttlSeconds = Math.floor(SESSION_TTL_MS / 1000);
-    await fetch(`${redis.url}/set/${encodeURIComponent(`booth:${normalizedCode}`)}?EX=${ttlSeconds}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${redis.token}`,
-        "Content-Type": "text/plain",
-      },
-      body: JSON.stringify(entry),
-    }).catch(() => {
-      // Keep local ring fallback if remote KV transiently fails
-    });
+    const res = await fetch(
+      `${redis.url}/set/${encodeURIComponent(`booth:${normalizedCode}`)}?EX=${ttlSeconds}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          "Content-Type": "text/plain",
+        },
+        body: JSON.stringify(entry),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      throw new Error("Booth KV write failed");
+    }
   }
 }
 
@@ -304,26 +329,24 @@ export async function getBoothSession(normalizedCode: string): Promise<BoothSess
   // Check optional Upstash Redis / Vercel KV
   const redis = getRedisConfig();
   if (redis) {
-    try {
-      const res = await fetch(
-        `${redis.url}/get/${encodeURIComponent(`booth:${normalizedCode}`)}`,
-        {
-          headers: { Authorization: `Bearer ${redis.token}` },
-          cache: "no-store",
-        }
-      );
-      if (res.ok) {
-        const payload = (await res.json()) as { result?: string | null };
-        if (payload.result) {
-          const parsed = JSON.parse(payload.result) as BoothSession;
-          if (parsed.code === normalizedCode && now - parsed.createdAt <= SESSION_TTL_MS) {
-            ring.set(normalizedCode, parsed);
-            return parsed;
-          }
-        }
+    const res = await fetch(
+      `${redis.url}/get/${encodeURIComponent(`booth:${normalizedCode}`)}`,
+      {
+        headers: { Authorization: `Bearer ${redis.token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
       }
-    } catch {
-      // Ignore transient KV error
+    );
+    if (!res.ok) {
+      throw new Error("Booth KV read failed");
+    }
+    const payload = (await res.json()) as { result?: string | null };
+    if (payload.result) {
+      const parsed = JSON.parse(payload.result) as BoothSession;
+      if (parsed.code === normalizedCode && now - parsed.createdAt <= SESSION_TTL_MS) {
+        ring.set(normalizedCode, parsed);
+        return parsed;
+      }
     }
   }
 

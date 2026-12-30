@@ -11,6 +11,7 @@ import { trackContactReveal } from "@/utils/analytics";
 import {
   ArrowRight,
   Camera,
+  Clock,
   ExternalLink,
   FileText,
   Mail,
@@ -24,7 +25,6 @@ interface AtelierDrawerProps {
   onClose: () => void;
   activeSection?: string;
   onSelectSection?: (sectionId: string) => void;
-  counts?: Record<string, number>;
 }
 
 export default function AtelierDrawer({
@@ -41,6 +41,15 @@ export default function AtelierDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const pointerDownOutsideRef = useRef(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
 
   // Synchronize native <dialog> showModal()/close() with React state (zero body overflow lock)
   useEffect(() => {
@@ -99,7 +108,8 @@ export default function AtelierDrawer({
     triggerHaptic("success");
     setCopied(true);
     trackContactReveal("atelier_drawer", "email");
-    setTimeout(() => setCopied(false), 2400);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 2400);
   };
 
   const handleClose = () => {
@@ -117,10 +127,14 @@ export default function AtelierDrawer({
     if (onSelectSection) {
       onSelectSection(catId);
       handleClose();
-      setTimeout(() => {
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = setTimeout(() => {
         const anchor = document.getElementById("photos-archive");
         if (anchor) {
-          anchor.scrollIntoView({ behavior: "smooth" });
+          const reduced = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+          ).matches;
+          anchor.scrollIntoView({ behavior: reduced ? "instant" : "smooth" });
         }
       }, 150);
     } else {
@@ -160,7 +174,7 @@ export default function AtelierDrawer({
         <div className="space-y-6">
           {/* Header */}
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-black/[0.09]">
-            <BrandMark showSubtitle={false} alwaysCollapseSecondary={true} />
+            <BrandMark alwaysCollapseSecondary={true} />
             <button
               ref={closeBtnRef}
               onClick={handleClose}
@@ -284,7 +298,7 @@ export default function AtelierDrawer({
                   type="button"
                   className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group cursor-pointer text-left"
                 >
-                  <div className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px] group-hover:text-[#9E4F00] transition-colors">
+                  <span className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px] group-hover:text-[#9E4F00] transition-colors">
                     <Mail
                       className="w-3.5 h-3.5 shrink-0 text-[#595854] group-hover:text-[#9E4F00] transition-colors"
                       aria-hidden="true"
@@ -294,7 +308,7 @@ export default function AtelierDrawer({
                         ? "คลิกเพื่อดูและคัดลอกอีเมล"
                         : "Click to reveal email"}
                     </span>
-                  </div>
+                  </span>
                 </button>
               ) : (
                 <a
@@ -350,6 +364,27 @@ export default function AtelierDrawer({
                   Instagram
                 </span>
               </a>
+
+              {/* Now */}
+              <Link
+                href="/now"
+                onClick={handleClose}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 hover:bg-black/[0.03] transition-colors duration-[150ms] group ${
+                  activeSection === "now" ? "bg-black/[0.04]" : ""
+                }`}
+              >
+                <div className="flex items-center gap-2.5 text-[#111110] font-medium text-xs sm:text-[13px]">
+                  <Clock
+                    className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#111110] transition-colors"
+                    aria-hidden="true"
+                  />
+                  <span>Now</span>
+                </div>
+                <ArrowRight
+                  className="w-3.5 h-3.5 text-[#595854] group-hover:text-[#111110] transition-colors"
+                  aria-hidden="true"
+                />
+              </Link>
 
               {/* Photo Booth */}
               <Link

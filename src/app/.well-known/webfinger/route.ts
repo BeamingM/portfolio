@@ -1,12 +1,58 @@
 import { NextResponse } from "next/server";
+import { getContactEmail } from "@/config/gallery";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+};
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const resource = searchParams.get("resource") ?? "acct:hello@chakarin.pics";
+  const rawResource = searchParams.get("resource");
+
+  if (!rawResource || !rawResource.trim()) {
+    return NextResponse.json(
+      { error: "Missing required resource parameter" },
+      {
+        status: 400,
+        headers: {
+          ...CORS_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      }
+    );
+  }
+
+  const normalizedResource = rawResource.trim().toLowerCase().replace(/\/+$/, "");
+  const contactEmail = getContactEmail().toLowerCase();
+
+  const allowedResources = new Map<string, string>([
+    [`acct:${contactEmail}`, `acct:${contactEmail}`],
+    [`mailto:${contactEmail}`, `acct:${contactEmail}`],
+    ["https://chakarin.pics", "https://chakarin.pics"],
+    ["https://bsky.app/profile/chakarin.pics", "https://bsky.app/profile/chakarin.pics"],
+    ["https://www.threads.net/@beamingmotion", "https://www.threads.net/@beamingmotion"],
+  ]);
+
+  const canonicalSubject = allowedResources.get(normalizedResource);
+
+  if (!canonicalSubject) {
+    return NextResponse.json(
+      { error: "Resource not found" },
+      {
+        status: 404,
+        headers: {
+          ...CORS_HEADERS,
+          "Content-Type": "application/jrd+json; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+        },
+      }
+    );
+  }
 
   return NextResponse.json(
     {
-      subject: resource,
+      subject: canonicalSubject,
       aliases: [
         "https://chakarin.pics",
         "https://bsky.app/profile/chakarin.pics",
@@ -37,8 +83,9 @@ export async function GET(request: Request) {
     },
     {
       headers: {
+        ...CORS_HEADERS,
         "Content-Type": "application/jrd+json; charset=utf-8",
-        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
       },
     }
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import {
   Anuphan,
   Instrument_Serif,
@@ -53,8 +54,7 @@ export const metadata: Metadata = {
   authors: [{ name: "Chakarin Limudom", url: "https://chakarin.pics" }],
   openGraph: {
     type: "website",
-    locale: "th_TH",
-    alternateLocale: ["en_US"],
+    locale: "en_US",
     url: "https://chakarin.pics",
     title: "CHAKARIN L. — Photographer based in Bangkok",
     description:
@@ -151,7 +151,7 @@ const jsonLd = {
       "@id": "https://chakarin.pics/#website",
       url: "https://chakarin.pics",
       name: "CHAKARIN L. — Photographer based in Bangkok",
-      inLanguage: ["th", "en"],
+      inLanguage: "en",
       copyrightYear: 2026,
       copyrightHolder: { "@id": "https://chakarin.pics/#person" },
       publisher: { "@id": "https://chakarin.pics/#person" },
@@ -167,6 +167,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="light"
+      style={{ colorScheme: "light" }}
       suppressHydrationWarning
       className={`${anuphan.variable} ${schibstedGrotesk.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
@@ -177,23 +179,15 @@ export default function RootLayout({
         <link rel="me" href="https://letterboxd.com/beamingmotion/" />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        <script
           dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  document.documentElement.classList.remove('dark');
-                  document.documentElement.setAttribute('data-theme', 'light');
-                  document.documentElement.style.colorScheme = 'light';
-                } catch (e) {}
-              })();
-            `,
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
           }}
         />
       </head>
       <body className="bg-[#F8F8F6] text-[#111110] antialiased font-sans">
+        <Script id="light-theme-lock" strategy="beforeInteractive">
+          {`(function(){try{document.documentElement.classList.remove('dark');document.documentElement.setAttribute('data-theme','light');document.documentElement.style.colorScheme='light';}catch(e){}})();`}
+        </Script>
         {/* Skip to Main Content Link (WCAG 2.2 AA Bypass Blocks) */}
         <a
           href="#main-content"
@@ -205,7 +199,11 @@ export default function RootLayout({
           <LanguageProvider>{children}</LanguageProvider>
         </ThemeProvider>
         <div className="h-card sr-only" aria-hidden="true">
-          <a className="p-name u-url" href="https://chakarin.pics">
+          <a
+            className="p-name u-url inline-block min-w-6 min-h-6"
+            href="https://chakarin.pics"
+            tabIndex={-1}
+          >
             Chakarin Limudom
           </a>
           {/* eslint-disable-next-line @next/next/no-img-element -- Keep the h-card photo URL literal for microformats consumers. */}

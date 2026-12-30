@@ -4,10 +4,21 @@ import { isValidBoothCode } from "@/utils/boothStore";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  referrer: "no-referrer",
-  robots: { index: false, follow: false, nocache: true, noimageindex: true },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  const base: Metadata = {
+    referrer: "no-referrer",
+    robots: { index: false, follow: false, nocache: true, noimageindex: true },
+  };
+  if (!isValidBoothCode(code)) {
+    return { ...base, title: "404 · ไม่พบหน้าที่ต้องการ — CHAKARIN L." };
+  }
+  return base;
+}
 
 export default async function BoothDeliveryRedirect({
   params,

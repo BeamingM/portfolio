@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PhotoItem } from "@/config/gallery";
@@ -9,16 +9,12 @@ import InteractivePrintCard from "@/components/InteractivePrintCard";
 import { triggerHaptic } from "@/utils/haptics";
 import { useLanguage } from "@/context/LanguageContext";
 
-export type GalleryViewMode = "monograph";
-
 export interface EditorialPhotobookProps {
   items: PhotoItem[];
   collageSeed: number;
   activeSection: string;
   onSelectPhoto?: (item: PhotoItem) => void;
   onSelectSection?: (sectionId: string) => void;
-  isModalOpen?: boolean;
-  transitioningPhotoId?: string | null;
 }
 
 export interface NarrativeChapter {
@@ -67,6 +63,7 @@ const SERIES_NARRATIVE_ORDER: readonly string[] = [
   "Hua Hin Coast 2026",
   "Judy's Trip 2026",
   "Private Party 2026",
+  "Bangkok Marathon 2026",
   // TU Photo — October 6th Documentary & Ratchaburi Field Trip
   "50th Anniversary of Oct 6",
   "Suan Phueng Field Trip 2026",
@@ -78,6 +75,7 @@ const SERIES_NARRATIVE_ORDER: readonly string[] = [
   "PSC.TU Hua Hin 2026",
   "Singha Daeng Merit 2026",
   "The Finale of MCSD'26",
+  "PolNight'26",
 ];
 
 function slugifySeries(name: string): string {
@@ -171,25 +169,8 @@ export default function EditorialPhotobook({
   activeSection,
   onSelectPhoto,
   onSelectSection,
-  isModalOpen = false,
-  transitioningPhotoId = null,
 }: EditorialPhotobookProps) {
   const { lang } = useLanguage();
-
-  const [colCount, setColCount] = useState(4);
-  useEffect(() => {
-    const syncCols = () => {
-      if (window.innerWidth < 768) setColCount(2);
-      else if (window.innerWidth < 1280) setColCount(3);
-      else setColCount(4);
-    };
-    const colTimer = window.setTimeout(syncCols, 0);
-    window.addEventListener("resize", syncCols);
-    return () => {
-      window.clearTimeout(colTimer);
-      window.removeEventListener("resize", syncCols);
-    };
-  }, []);
 
   const chapters = useMemo(() => groupPhotosBySeries(items), [items]);
   const orderedItems = useMemo(
@@ -221,21 +202,6 @@ export default function EditorialPhotobook({
 
     return interleaved;
   }, [items, collageSeed]);
-
-  const balancedColumns = useMemo(() => {
-    const cols: PhotoItem[][] = Array.from({ length: colCount }, () => []);
-    const heights = new Array<number>(colCount).fill(0);
-    for (const photo of collage) {
-      let minIdx = 0;
-      for (let i = 1; i < colCount; i++) {
-        if (heights[i] < heights[minIdx]) minIdx = i;
-      }
-      cols[minIdx].push(photo);
-      const ratio = photo.width > 0 ? photo.height / photo.width : 1;
-      heights[minIdx] += ratio + 0.04;
-    }
-    return cols;
-  }, [collage, colCount]);
 
   const includeInstagramFeatures =
     activeSection === "all" || activeSection === "tu-photo";
@@ -303,45 +269,40 @@ export default function EditorialPhotobook({
           </Link>
         </header>
 
-        <div id="photos-archive" className="scroll-mt-28 flex gap-2 sm:gap-3 items-start">
-          {balancedColumns.map((col, colIdx) => (
-            <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2 sm:gap-3">
-              {col.map((photo, idx) => (
-                <div key={photo.id} className="masonry-item !mb-0">
-                  <InteractivePrintCard
-                    photo={photo}
-                    variant="masonry"
-                    showCaption={false}
-                    priority={colIdx < 2 && idx === 0}
-                    isTransitioning={
-                      !isModalOpen && transitioningPhotoId === photo.id
-                    }
-                    onSelect={() => onSelectPhoto?.(photo)}
-                  />
-                </div>
-              ))}
+        <div
+          id="photos-archive"
+          className="scroll-mt-28 columns-2 md:columns-3 xl:columns-4 gap-2 sm:gap-3"
+        >
+          {collage.map((photo, idx) => (
+            <div key={photo.id} className="masonry-item !mb-2 sm:!mb-3">
+              <InteractivePrintCard
+                photo={photo}
+                variant="masonry"
+                showCaption={false}
+                priority={idx === 0}
+                onSelect={() => onSelectPhoto?.(photo)}
+              />
             </div>
           ))}
         </div>
 
         {instagramHostChapterKey && (
           <section className="content-auto">
-              {/* Official Curated Instagram Documentary Row (1 instance each, strictly inside TU Photo / All Monograph) */}
-              {(
-                <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 mt-10 sm:mt-16">
-                  <div className="border-t border-black/[0.08] pt-8 sm:pt-10">
-                    <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 mb-6">
-                      <h3
-                        className={`${
-                          lang === "th"
-                            ? "font-sans text-lg sm:text-xl font-medium"
-                            : "font-serif text-xl sm:text-2xl font-normal"
-                        } text-[#111110]`}
-                      >
-                        {lang === "th"
-                          ? "บันทึกเผยแพร่บน Instagram"
-                          : "Published on Instagram"}
-                      </h3>
+            {/* Official Curated Instagram Documentary Row (1 instance each, strictly inside TU Photo / All Monograph) */}
+            <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 mt-10 sm:mt-16">
+              <div className="border-t border-black/[0.08] pt-8 sm:pt-10">
+                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 mb-6">
+                  <h2
+                    className={`${
+                      lang === "th"
+                        ? "font-sans text-lg sm:text-xl font-medium"
+                        : "font-serif text-xl sm:text-2xl font-normal"
+                    } text-[#111110]`}
+                  >
+                    {lang === "th"
+                      ? "บันทึกเผยแพร่บน Instagram"
+                      : "Published on Instagram"}
+                  </h2>
                       <span className="font-mono text-xs text-[#595854]">
                         TU PHOTO · @beamingmotion
                       </span>
@@ -368,7 +329,6 @@ export default function EditorialPhotobook({
                     </div>
                   </div>
                 </div>
-              )}
           </section>
         )}
       </div>

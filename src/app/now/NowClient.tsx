@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Menu } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
@@ -11,21 +11,27 @@ import { triggerHaptic } from "@/utils/haptics";
 
 export default function NowClient({ watchingItems }: { watchingItems: NowItem[] }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [waves, setWaves] = useState(12);
+  const [waves, setWaves] = useState(0);
   const [justWaved, setJustWaved] = useState(false);
+  const waveResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    let hydrateTimer: ReturnType<typeof setTimeout> | null = null;
     try {
       const saved = window.localStorage.getItem("chakarin_now_waves");
       if (saved) {
         const parsed = Number(saved);
         if (!Number.isNaN(parsed) && parsed > 0) {
-          window.setTimeout(() => setWaves(parsed), 0);
+          hydrateTimer = setTimeout(() => setWaves(parsed), 0);
         }
       }
     } catch {
       // Ignore storage errors
     }
+    return () => {
+      if (hydrateTimer) clearTimeout(hydrateTimer);
+      if (waveResetTimerRef.current) clearTimeout(waveResetTimerRef.current);
+    };
   }, []);
 
   const handleWave = () => {
@@ -38,7 +44,8 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
     } catch {
       // Ignore storage errors
     }
-    window.setTimeout(() => setJustWaved(false), 1200);
+    if (waveResetTimerRef.current) clearTimeout(waveResetTimerRef.current);
+    waveResetTimerRef.current = setTimeout(() => setJustWaved(false), 1200);
   };
 
   return (
@@ -59,7 +66,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
           </Link>
 
           <Link href="/" onClick={() => triggerHaptic("light")} className="cursor-pointer min-w-0">
-            <BrandMark showSubtitle={false} collapseSecondary={true} />
+            <BrandMark collapseSecondary={true} />
           </Link>
 
           <button
@@ -78,10 +85,14 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[960px] mx-auto px-5 sm:px-8 py-12 md:py-16">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 w-full max-w-[960px] mx-auto px-5 sm:px-8 py-12 md:py-16"
+      >
         {/* Clean Editorial Hero */}
         <div className="mb-10 md:mb-12">
-          <p className="font-sans text-[11px] uppercase tracking-[0.14em] text-[#595854] mb-3">
+          <p className="font-sans text-xs font-medium text-[#595854] mb-3">
             Now · {nowConfig.location} · Updated {nowConfig.updatedAt}
           </p>
           <h1 className="font-serif text-4xl md:text-6xl tracking-[-0.025em] text-[#111110] leading-[1.05]">
@@ -95,10 +106,12 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
           <section className="col-span-12 md:col-span-7 rounded-2xl border border-black/[0.08] bg-white p-6 md:p-7 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-6">
-                <h2 className="font-sans text-[11px] uppercase tracking-[0.14em] text-[#595854]">
+                <h2 className="font-sans text-xs font-semibold text-[#595854]">
                   Working On
                 </h2>
-                <span className="font-mono text-[11px] text-[#595854]/70">01—03</span>
+                <span className="font-mono text-xs text-[#595854] tabular-nums">
+                  01—0{nowConfig.workingOn.length}
+                </span>
               </div>
 
               <div className="divide-y divide-black/[0.06]">
@@ -108,7 +121,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
                     className="py-4 first:pt-0 last:pb-0 group flex items-start justify-between gap-4 transition-transform duration-200 hover:translate-x-0.5"
                   >
                     <div className="flex items-start gap-3.5">
-                      <span className="font-mono text-[11px] text-[#595854]/60 pt-1 tabular-nums">
+                      <span className="font-mono text-xs text-[#595854] pt-0.5 tabular-nums">
                         0{idx + 1}
                       </span>
                       <div>
@@ -123,7 +136,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
                       </div>
                     </div>
                     {item.tag && (
-                      <span className="shrink-0 rounded-full border border-black/[0.08] bg-[#F8F8F6] px-2.5 py-0.5 font-sans text-[11px] text-[#595854]">
+                      <span className="shrink-0 rounded-full border border-black/[0.08] bg-[#F8F8F6] px-2.5 py-0.5 font-sans text-xs text-[#595854]">
                         {item.tag}
                       </span>
                     )}
@@ -137,27 +150,27 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
           <section className="col-span-12 md:col-span-5 rounded-2xl border border-black/[0.08] bg-white p-6 md:p-7 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-5">
-                <h2 className="font-sans text-[11px] uppercase tracking-[0.14em] text-[#595854]">
+                <h2 className="font-sans text-xs font-semibold text-[#595854]">
                   Listening
                 </h2>
-                <span className="font-mono text-[11px] text-[#595854]/70">On Rotation</span>
+                <span className="font-mono text-xs text-[#595854]">On Rotation</span>
               </div>
 
               <div className="divide-y divide-black/[0.06]">
                 {nowConfig.rotationTracks.map((track) => (
                   <div
-                    key={track.artist}
+                    key={`${track.artist}-${track.title}`}
                     className="py-3 first:pt-0 last:pb-0 flex items-baseline justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="font-sans text-[14px] font-medium text-[#111110] truncate">
+                      <p className="font-sans text-[14px] font-medium text-[#111110] break-words">
                         {track.title}
                       </p>
                       <p className="font-sans text-xs text-[#595854] mt-0.5">
                         {track.artist}
                       </p>
                     </div>
-                    <span className="shrink-0 font-sans text-[11px] text-[#595854]/80">
+                    <span className="shrink-0 font-sans text-xs text-[#595854]">
                       {track.mood}
                     </span>
                   </div>
@@ -169,10 +182,10 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
           {/* Card 3: Watching (col-span-12 md:col-span-6) */}
           <section className="col-span-12 md:col-span-6 rounded-2xl border border-black/[0.08] bg-white p-6 md:p-7">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="font-sans text-[11px] uppercase tracking-[0.14em] text-[#595854]">
+              <h2 className="font-sans text-xs font-semibold text-[#595854]">
                 Watching
               </h2>
-              <span className="font-mono text-[11px] text-[#595854]/70">
+              <span className="font-mono text-xs text-[#595854]">
                 Letterboxd
               </span>
             </div>
@@ -185,10 +198,13 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-sans text-[15px] font-medium text-[#111110] hover:text-[#595854] transition-colors leading-snug break-words group"
+                      className="font-sans text-[15px] font-medium text-[#111110] hover:text-[#9E4F00] transition-colors leading-snug break-words group"
                     >
                       <span>{item.label}</span>
-                      <ArrowUpRight className="inline-block w-3.5 h-3.5 ml-1 align-middle opacity-60 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                      <ArrowUpRight
+                        className="inline-block w-3.5 h-3.5 ml-1 align-middle opacity-70 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
+                        aria-hidden="true"
+                      />
                     </a>
                   ) : (
                     <p className="font-sans text-[15px] font-medium text-[#111110] leading-snug break-words">
@@ -201,7 +217,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
                         {item.detail ?? ""}
                       </p>
                       {item.rating && (
-                        <span className="shrink-0 font-mono text-xs text-[#E59838] tracking-tighter">
+                        <span className="shrink-0 font-mono text-xs text-[#9E4F00] tracking-tighter">
                           {item.rating}
                         </span>
                       )}
@@ -215,7 +231,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
           {/* Card 4: Following & Orbit (col-span-12 md:col-span-6) */}
           <section className="col-span-12 md:col-span-6 rounded-2xl border border-black/[0.08] bg-white p-6 md:p-7 flex flex-col justify-between">
             <div>
-              <h2 className="font-sans text-[11px] uppercase tracking-[0.14em] text-[#595854] mb-5">
+              <h2 className="font-sans text-xs font-semibold text-[#595854] mb-5">
                 Following &amp; Orbit
               </h2>
               <div className="space-y-4">
@@ -235,7 +251,7 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
                       )}
                     </div>
                     {item.tag && (
-                      <span className="shrink-0 rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 font-sans text-[11px] text-[#595854]">
+                      <span className="shrink-0 rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 font-sans text-xs text-[#595854]">
                         {item.tag}
                       </span>
                     )}
@@ -264,15 +280,17 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
           <button
             type="button"
             onClick={handleWave}
-            aria-label="Say hi"
-            className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full border border-black/[0.12] bg-white hover:bg-[#111110] hover:text-[#F8F8F6] px-3.5 py-2 font-sans text-xs font-medium text-[#111110] transition-all duration-200 active:scale-[0.95] cursor-pointer"
+            className="group inline-flex items-center gap-2 self-start sm:self-auto rounded-full border border-black/[0.12] bg-white hover:bg-[#111110] hover:text-[#F8F8F6] px-3.5 py-2 font-sans text-xs font-medium text-[#111110] transition-all duration-200 active:scale-[0.95] cursor-pointer"
           >
             <span aria-hidden="true">👋</span>
-            <span className="font-mono text-[11px] tabular-nums opacity-70">
-              {waves}
-            </span>
+            <span>Say hi</span>
+            {waves > 0 && (
+              <span className="font-mono text-xs tabular-nums text-[#595854] group-hover:text-[#F8F8F6]">
+                {waves}
+              </span>
+            )}
             {justWaved && (
-              <span className="font-mono text-[11px] text-[#E59838] font-semibold">
+              <span className="font-mono text-xs text-[#9E4F00] group-hover:text-[#E59838] font-semibold">
                 +1
               </span>
             )}
@@ -280,8 +298,12 @@ export default function NowClient({ watchingItems }: { watchingItems: NowItem[] 
         </div>
       </main>
 
-      <SiteFooter />
-      <AtelierDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
+      <SiteFooter activeSection="now" />
+      <AtelierDrawer
+        activeSection="now"
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+      />
     </div>
   );
 }

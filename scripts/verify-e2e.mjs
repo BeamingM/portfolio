@@ -305,7 +305,8 @@ test("Dedicated /about Route: Standalone editorial page with bio, sharp 0px port
   assert(aboutClientCode.includes("Chakarin Limudom") && !aboutClientCode.includes(">Hello!<"), "About must display Monograph identity Chakarin Limudom without legacy italic Hello!");
   assert(aboutClientCode.includes("จักริน ลิ้มป์อุดม"), "About must display Thai name จักริน ลิ้มป์อุดม");
   assert(aboutClientCode.includes("Photographer based in Bangkok"), "About must display tagline");
-  assert(aboutClientCode.includes("hello@chakarin.pics") && aboutClientCode.includes("getContactEmail()"), "About must document direct inquiries channel with runtime obfuscation");
+  assert(!aboutClientCode.includes("hello@chakarin.pics"), "AboutClient.tsx must NOT contain plaintext hello@chakarin.pics");
+  assert(aboutClientCode.includes("getContactEmail()"), "About must document direct inquiries channel with runtime obfuscation");
   assert(aboutClientCode.includes("rounded-none") && aboutClientCode.includes("plate-edge"), "About portrait must use sharp 0px corners with .plate-edge");
   assert(!BANNED_GEAR_SLOP_REGEX.test(aboutClientCode), "About page must contain zero camera/gear slop");
   assert(aboutClientCode.includes("<SiteFooter"), "About must render SiteFooter");

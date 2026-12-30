@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { galleryItems, gallerySections, siteProfile } from "@/config/gallery";
+import { nowConfig } from "@/config/now";
 
 const BASE_URL = "https://chakarin.pics";
 const VALID_SECTIONS = new Set(["personal", "tu-photo", "psctu"]);
+
+function lowerFirst(text: string): string {
+  return text ? text[0].toLowerCase() + text.slice(1) : text;
+}
+
+function sanitizePathForMarkdown(rawPath: string): string {
+  return rawPath.replace(/[\x00-\x1f\x7f`<>[\]()]/g, "").slice(0, 120) || "/";
+}
 
 function buildHomeMarkdown(sectionParam: string | null): string {
   const activeSection =
@@ -38,7 +47,7 @@ function buildHomeMarkdown(sectionParam: string | null): string {
 
   return `# ${siteProfile.name} — ${siteProfile.role}
 
-> Official photography portfolio of **Chakarin Limudom (จักริน ลิ้มป์อุดม)** (${siteProfile.name} / ${siteProfile.alias}), ${siteProfile.role.toLowerCase()}, Thailand.
+> Official photography portfolio of **Chakarin Limudom (จักริน ลิ้มป์อุดม)** (${siteProfile.name} / ${siteProfile.alias}), ${lowerFirst(siteProfile.role)}, Thailand.
 
 - **Location**: ${siteProfile.location}
 - **Catalog Size**: ${galleryItems.length} curated photographs across 3 chapters
@@ -61,6 +70,7 @@ ${highlightLines}
 
 - [Portfolio Archive](${BASE_URL}/)
 - [About & Contact](${BASE_URL}/about)
+- [Now](${BASE_URL}/now)
 - [Agent Instructions (llms.txt)](${BASE_URL}/llms.txt)
 - [XML Sitemap](${BASE_URL}/sitemap.xml)
 
@@ -73,7 +83,7 @@ ${highlightLines}
 
 ---
 
-© 2026 CHAKARIN L. All Rights Reserved.
+© 2026 Chakarin Limudom. All rights reserved.
 `;
 }
 
@@ -109,6 +119,7 @@ The archive groups into three chapters by place:
 ## Direct Inquiries & Channels
 
 - **Direct Contact**: Available via the interactive email reveal button on [https://chakarin.pics/about](${BASE_URL}/about) for assignments, projects, and licensing inquiries.
+- **Now**: [chakarin.pics/now](${BASE_URL}/now)
 - **Instagram**: ${siteProfile.contact.instagramUrl}
 - **X (Twitter)**: ${siteProfile.contact.twitter}
 - **GitHub**: ${siteProfile.contact.github}
@@ -116,12 +127,73 @@ The archive groups into three chapters by place:
 
 ---
 
-© 2026 CHAKARIN L. All Rights Reserved.
+© 2026 Chakarin Limudom. All rights reserved.
+`;
+}
+
+function buildNowMarkdown(): string {
+  const workingOnLines = nowConfig.workingOn
+    .map((item) => {
+      const tag = item.tag ? ` [${item.tag}]` : "";
+      const detail = item.detail ? ` — ${item.detail}` : "";
+      return `- **${item.label}**${tag}${detail}`;
+    })
+    .join("\n");
+
+  const trackLines = nowConfig.rotationTracks
+    .map((track) => `- **${track.title}** — ${track.artist} (${track.mood})`)
+    .join("\n");
+
+  const followingLines = nowConfig.following
+    .map((item) => {
+      const tag = item.tag ? ` [${item.tag}]` : "";
+      const detail = item.detail ? ` — ${item.detail}` : "";
+      return `- **${item.label}**${tag}${detail}`;
+    })
+    .join("\n");
+
+  return `# Now — Chakarin Limudom (จักริน ลิ้มป์อุดม)
+
+> What ${siteProfile.name} is currently working on, watching, listening to, and following in ${nowConfig.location}.
+
+- **Updated**: ${nowConfig.updatedAt}
+- **Location**: ${nowConfig.location}
+- **Canonical URL**: ${BASE_URL}/now
+
+## Working On
+
+${workingOnLines}
+
+## Watching
+
+Recent films are synced dynamically on [${BASE_URL}/now](${BASE_URL}/now) from Letterboxd (\`${nowConfig.letterboxdUsername}\`).
+
+## On Rotation
+
+${trackLines}
+
+## Following
+
+${followingLines}
+
+## Navigation & Machine-Readable Endpoints
+
+- [Portfolio Archive](${BASE_URL}/)
+- [About & Contact](${BASE_URL}/about)
+- [Now](${BASE_URL}/now)
+- [Agent Instructions (llms.txt)](${BASE_URL}/llms.txt)
+
+---
+
+© 2026 Chakarin Limudom. All rights reserved.
 `;
 }
 
 export function GET(request: NextRequest) {
-  const pathParam = request.nextUrl.searchParams.get("path") || "/";
+  const pathParam =
+    request.headers.get("x-md-path") ||
+    request.nextUrl.searchParams.get("path") ||
+    "/";
   const normalizedPath =
     pathParam.length > 1 && pathParam.endsWith("/")
       ? pathParam.slice(0, -1)
@@ -134,15 +206,19 @@ export function GET(request: NextRequest) {
     markdown = buildHomeMarkdown(request.nextUrl.searchParams.get("section"));
   } else if (normalizedPath === "/about") {
     markdown = buildAboutMarkdown();
+  } else if (normalizedPath === "/now") {
+    markdown = buildNowMarkdown();
   } else {
     status = 404;
+    const safePath = sanitizePathForMarkdown(normalizedPath);
     markdown = `# 404 — Markdown View Not Available
 
-No Markdown representation exists for \`${normalizedPath}\`.
+No Markdown representation exists for \`${safePath}\`.
 
 Available Markdown-negotiated pages:
 - [Portfolio Archive](${BASE_URL}/)
 - [About & Contact](${BASE_URL}/about)
+- [Now](${BASE_URL}/now)
 - [Agent Instructions (llms.txt)](${BASE_URL}/llms.txt)
 `;
   }

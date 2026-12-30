@@ -8,7 +8,7 @@ Documentary, railway, and stage photography portfolio of **Chakarin Limudom** �
 
 ## Highlights
 
-- **56-Plate Balanced Masonry** — Shortest-column editorial grid (`32L / 24P`) across Personal, TU Photo, and PSC.TU series.
+- **71-Plate Balanced Masonry** — Shortest-column editorial grid (`39L / 32P`) across Personal, TU Photo, and PSC.TU series.
 - **Darkroom Loupe Lightbox** — Keyboard-navigable inspection view with frame notes and deep-link URLs (`/?photo=<id>`).
 - **Dynamic Edge OG Images** — Real-time `1200×630` social preview cards via `/api/og?photo=<id>`.
 - **Live `/now` Page** — Minimalist monochrome bento grid with hourly-revalidated Letterboxd RSS integration.
@@ -45,5 +45,5 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Copyright
 
-- **Code:** MIT
+- **Code:** All rights reserved (unlicensed; see `package.json`).
 - **Photographs:** © 2026 Chakarin Limudom. All rights reserved.

@@ -1,25 +1,31 @@
 /**
- * ISO/IEC 18004 QR Code SVG Matrix Generator (Versions 1-6, Byte Mode, ECC-M)
- * Self-contained encoder for short URLs like https://chakarin.pics/p/x9k2
+ * ISO/IEC 18004 QR Code SVG Matrix Generator (Versions 1-10, Byte Mode, ECC-M)
+ * Self-contained encoder for URLs up to 213 bytes (supports long preview URLs + 64-hex booth codes).
  */
 
 interface VersionSpec {
   version: number;
   size: number;
-  totalCodewords: number;
   ecPerBlock: number;
-  blocks: number;
-  dataPerBlock: number;
+  group1Blocks: number;
+  group1Data: number;
+  group2Blocks: number;
+  group2Data: number;
+  alignmentCenters: number[];
 }
 
-// ECC Level M parameters for Versions 1-6 (standard ISO/IEC 18004 Table 9)
+// ECC Level M parameters for Versions 1-10 (ISO/IEC 18004 Table 9 & Annex E)
 const VERSION_SPECS: VersionSpec[] = [
-  { version: 1, size: 21, totalCodewords: 26, ecPerBlock: 10, blocks: 1, dataPerBlock: 16 },
-  { version: 2, size: 25, totalCodewords: 44, ecPerBlock: 16, blocks: 1, dataPerBlock: 28 },
-  { version: 3, size: 29, totalCodewords: 70, ecPerBlock: 26, blocks: 1, dataPerBlock: 44 },
-  { version: 4, size: 33, totalCodewords: 100, ecPerBlock: 18, blocks: 2, dataPerBlock: 32 },
-  { version: 5, size: 37, totalCodewords: 134, ecPerBlock: 24, blocks: 2, dataPerBlock: 43 },
-  { version: 6, size: 41, totalCodewords: 172, ecPerBlock: 16, blocks: 4, dataPerBlock: 27 },
+  { version: 1, size: 21, ecPerBlock: 10, group1Blocks: 1, group1Data: 16, group2Blocks: 0, group2Data: 0, alignmentCenters: [] },
+  { version: 2, size: 25, ecPerBlock: 16, group1Blocks: 1, group1Data: 28, group2Blocks: 0, group2Data: 0, alignmentCenters: [6, 18] },
+  { version: 3, size: 29, ecPerBlock: 26, group1Blocks: 1, group1Data: 44, group2Blocks: 0, group2Data: 0, alignmentCenters: [6, 22] },
+  { version: 4, size: 33, ecPerBlock: 18, group1Blocks: 2, group1Data: 32, group2Blocks: 0, group2Data: 0, alignmentCenters: [6, 26] },
+  { version: 5, size: 37, ecPerBlock: 24, group1Blocks: 2, group1Data: 43, group2Blocks: 0, group2Data: 0, alignmentCenters: [6, 30] },
+  { version: 6, size: 41, ecPerBlock: 16, group1Blocks: 4, group1Data: 27, group2Blocks: 0, group2Data: 0, alignmentCenters: [6, 34] },
+  { version: 7, size: 45, ecPerBlock: 18, group1Blocks: 4, group1Data: 31, group2Blocks: 0, group2Data: 0, alignmentCenters: [6, 22, 38] },
+  { version: 8, size: 49, ecPerBlock: 22, group1Blocks: 2, group1Data: 38, group2Blocks: 2, group2Data: 39, alignmentCenters: [6, 24, 42] },
+  { version: 9, size: 53, ecPerBlock: 22, group1Blocks: 3, group1Data: 36, group2Blocks: 2, group2Data: 37, alignmentCenters: [6, 26, 46] },
+  { version: 10, size: 57, ecPerBlock: 26, group1Blocks: 4, group1Data: 43, group2Blocks: 1, group2Data: 44, alignmentCenters: [6, 28, 50] },
 ];
 
 // GF(256) lookup tables with primitive polynomial 0x11D (285)
@@ -73,17 +79,24 @@ function rsRemainder(data: Uint8Array, ecCount: number): Uint8Array {
   return res;
 }
 
+function totalDataCodewords(spec: VersionSpec): number {
+  return spec.group1Blocks * spec.group1Data + spec.group2Blocks * spec.group2Data;
+}
+
 function encodeBytes(text: string): { spec: VersionSpec; codewords: number[] } {
   const bytes = new TextEncoder().encode(text);
-  // 4-bit mode (0100) + 8-bit count + bytes + 4-bit terminator = bytes.length + 2 codewords max
-  const spec = VERSION_SPECS.find(
-    (v) => bytes.length + 2 <= v.blocks * v.dataPerBlock
-  );
+  // Byte mode: 4-bit mode + count bits (8 for V1-9, 16 for V10+) + bytes + up to 4 terminator bits
+  const spec = VERSION_SPECS.find((v) => {
+    const countBits = v.version >= 10 ? 16 : 8;
+    const maxDataBits = totalDataCodewords(v) * 8;
+    return 4 + countBits + bytes.length * 8 <= maxDataBits;
+  });
   if (!spec) {
     throw new Error(`QR payload too long (${bytes.length} bytes)`);
   }
 
-  const totalData = spec.blocks * spec.dataPerBlock;
+  const totalData = totalDataCodewords(spec);
+  const countBits = spec.version >= 10 ? 16 : 8;
   const bits: number[] = [];
   const pushBits = (val: number, len: number) => {
     for (let i = len - 1; i >= 0; i--) {
@@ -91,9 +104,8 @@ function encodeBytes(text: string): { spec: VersionSpec; codewords: number[] } {
     }
   };
 
-  // Byte mode indicator (0100) + 8-bit character count (valid for V1-V9)
   pushBits(0b0100, 4);
-  pushBits(bytes.length, 8);
+  pushBits(bytes.length, countBits);
   for (const b of bytes) {
     pushBits(b, 8);
   }
@@ -124,26 +136,37 @@ function encodeBytes(text: string): { spec: VersionSpec; codewords: number[] } {
     padIdx++;
   }
 
-  // Split into blocks & compute EC per block
+  // Split into Group 1 & Group 2 blocks and compute EC per block
   const dataBlocks: Uint8Array[] = [];
   const ecBlocks: Uint8Array[] = [];
-  for (let b = 0; b < spec.blocks; b++) {
-    const start = b * spec.dataPerBlock;
-    const block = Uint8Array.from(dataBytes.slice(start, start + spec.dataPerBlock));
+  let offset = 0;
+
+  for (let b = 0; b < spec.group1Blocks; b++) {
+    const block = Uint8Array.from(dataBytes.slice(offset, offset + spec.group1Data));
+    offset += spec.group1Data;
+    dataBlocks.push(block);
+    ecBlocks.push(rsRemainder(block, spec.ecPerBlock));
+  }
+  for (let b = 0; b < spec.group2Blocks; b++) {
+    const block = Uint8Array.from(dataBytes.slice(offset, offset + spec.group2Data));
+    offset += spec.group2Data;
     dataBlocks.push(block);
     ecBlocks.push(rsRemainder(block, spec.ecPerBlock));
   }
 
   // Interleave data codewords, then EC codewords
   const codewords: number[] = [];
-  for (let i = 0; i < spec.dataPerBlock; i++) {
-    for (let b = 0; b < spec.blocks; b++) {
-      codewords.push(dataBlocks[b][i]);
+  const maxBlockData = Math.max(spec.group1Data, spec.group2Data);
+  for (let i = 0; i < maxBlockData; i++) {
+    for (const block of dataBlocks) {
+      if (i < block.length) {
+        codewords.push(block[i]);
+      }
     }
   }
   for (let i = 0; i < spec.ecPerBlock; i++) {
-    for (let b = 0; b < spec.blocks; b++) {
-      codewords.push(ecBlocks[b][i]);
+    for (const ec of ecBlocks) {
+      codewords.push(ec[i]);
     }
   }
 
@@ -163,10 +186,23 @@ function computeFormatBits(maskPattern: number): number {
   return ((data << 10) | rem) ^ 0b101010000010010;
 }
 
-function buildBaseMatrix(size: number, version: number): {
+function computeVersionBits(version: number): number {
+  // BCH(18, 6) with generator polynomial x^12 + x^11 + x^10 + x^9 + x^8 + x^5 + x^2 + 1
+  const poly = 0b1111100100101;
+  let rem = version << 12;
+  for (let i = 17; i >= 12; i--) {
+    if ((rem >>> i) & 1) {
+      rem ^= poly << (i - 12);
+    }
+  }
+  return (version << 12) | rem;
+}
+
+function buildBaseMatrix(spec: VersionSpec): {
   modules: boolean[][];
   isFunction: boolean[][];
 } {
+  const { size, version, alignmentCenters } = spec;
   const modules = Array.from({ length: size }, () => Array(size).fill(false));
   const isFunction = Array.from({ length: size }, () => Array(size).fill(false));
 
@@ -195,13 +231,19 @@ function buildBaseMatrix(size: number, version: number): {
   drawFinder(0, size - 7);
   drawFinder(size - 7, 0);
 
-  // Alignment pattern for V2-V6 at (size - 7, size - 7)
-  if (version >= 2) {
-    const center = size - 7;
-    for (let dr = -2; dr <= 2; dr++) {
-      for (let dc = -2; dc <= 2; dc++) {
-        const dist = Math.max(Math.abs(dr), Math.abs(dc));
-        setFn(center + dr, center + dc, dist !== 1);
+  // Alignment patterns for V2-V10 (skipping corners overlapping finder patterns)
+  for (const centerR of alignmentCenters) {
+    for (const centerC of alignmentCenters) {
+      const overlapsTopLeft = centerR < 9 && centerC < 9;
+      const overlapsTopRight = centerR < 9 && centerC > size - 10;
+      const overlapsBottomLeft = centerR > size - 10 && centerC < 9;
+      if (overlapsTopLeft || overlapsTopRight || overlapsBottomLeft) continue;
+
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          const dist = Math.max(Math.abs(dr), Math.abs(dc));
+          setFn(centerR + dr, centerC + dc, dist !== 1);
+        }
       }
     }
   }
@@ -228,6 +270,18 @@ function buildBaseMatrix(size: number, version: number): {
     if (!isFunction[i][8]) setFn(i, 8, false);
   }
 
+  // Version information blocks (mandatory for V7+)
+  if (version >= 7) {
+    const bits = computeVersionBits(version);
+    for (let i = 0; i < 18; i++) {
+      const dark = ((bits >>> i) & 1) === 1;
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      setFn(a, b, dark); // Bottom-left 3x6 block
+      setFn(b, a, dark); // Top-right 6x3 block
+    }
+  }
+
   return { modules, isFunction };
 }
 
@@ -235,7 +289,6 @@ function drawFormatInfo(modules: boolean[][], maskPattern: number): void {
   const size = modules.length;
   const bits = computeFormatBits(maskPattern);
 
-  // Top-left horizontal & vertical strips
   for (let i = 0; i < 6; i++) {
     const bit = ((bits >>> i) & 1) === 1;
     modules[i][8] = bit;
@@ -344,7 +397,7 @@ function penaltyScore(modules: boolean[][]): number {
 
 export function generateQrMatrix(text: string): boolean[][] {
   const { spec, codewords } = encodeBytes(text);
-  const { modules, isFunction } = buildBaseMatrix(spec.size, spec.version);
+  const { modules, isFunction } = buildBaseMatrix(spec);
 
   // Place data bits in zig-zag order
   const allBits: number[] = [];
@@ -372,7 +425,6 @@ export function generateQrMatrix(text: string): boolean[][] {
   }
 
   // Try all 8 masks and choose the lowest penalty
-  let bestMask = 0;
   let bestScore = Infinity;
   let bestMatrix: boolean[][] = modules;
 
@@ -386,11 +438,9 @@ export function generateQrMatrix(text: string): boolean[][] {
     const score = penaltyScore(candidate);
     if (score < bestScore) {
       bestScore = score;
-      bestMask = mask;
       bestMatrix = candidate;
     }
   }
 
-  void bestMask;
   return bestMatrix;
 }

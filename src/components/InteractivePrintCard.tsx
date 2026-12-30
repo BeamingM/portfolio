@@ -19,7 +19,6 @@ export interface InteractivePrintCardProps {
   priority?: boolean;
   variant?: PrintCardVariant;
   showCaption?: boolean;
-  isTransitioning?: boolean;
   onClick?: () => void;
   onSelect?: () => void;
   className?: string;
@@ -39,7 +38,6 @@ export default function InteractivePrintCard({
   priority = false,
   variant = "solo",
   showCaption = false,
-  isTransitioning = false,
   onClick,
   onSelect,
   className = "",
@@ -81,7 +79,6 @@ export default function InteractivePrintCard({
 
   const buttonStyle: CSSProperties = {
     aspectRatio,
-    ...(isTransitioning ? { viewTransitionName: "active-plate" } : {}),
   };
 
   return (
@@ -98,7 +95,7 @@ export default function InteractivePrintCard({
         data-photo-series={photo.series}
         data-photo-specs={`${photo.series} · ${photo.specs.location}`}
         style={buttonStyle}
-        className="plate-card relative block w-full rounded-none bg-[#EAEAE4] overflow-hidden cursor-zoom-in p-0 border-0 text-left"
+        className="plate-card relative block w-full rounded-none bg-[#EAEAE4] overflow-hidden cursor-zoom-in p-0 border-0 text-left focus-visible:outline-offset-[-2px]"
       >
         <span
           onContextMenu={(e) => {

@@ -310,6 +310,8 @@ function drawCoverImage(
 
   applyContextFilter(slotCtx, slotCanvas.width, slotCanvas.height, filter);
   targetCtx.drawImage(slotCanvas, dx, dy, dw, dh);
+  slotCanvas.width = 0;
+  slotCanvas.height = 0;
 }
 
 function resolveFonts(): { serif: string; sans: string } {
@@ -320,7 +322,7 @@ function resolveFonts(): { serif: string; sans: string } {
     };
   }
   const style = getComputedStyle(document.body);
-  const serifVar = style.getPropertyValue("--font-newsreader").trim();
+  const serifVar = style.getPropertyValue("--font-serif").trim();
   const sansVar = style.getPropertyValue("--font-anuphan").trim() || style.fontFamily;
   return {
     serif: serifVar ? `${serifVar}, Georgia, serif` : "Georgia, serif",
@@ -439,26 +441,22 @@ function renderCardToCanvas(
   return canvas;
 }
 
-export function previewStoryCard(frames: HTMLCanvasElement[], config: BoothConfig): string {
-  return renderCardToCanvas(frames, config, 270, 480).toDataURL("image/jpeg", 0.85);
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("Canvas encoding failed"));
-      },
-      "image/jpeg",
-      quality
-    );
-  });
+export function previewStoryCard(frames: HTMLCanvasElement[], config: BoothConfig): string {
+  const canvas = renderCardToCanvas(frames, config, 270, 480);
+  try {
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    releaseCanvas(canvas);
+  }
 }
 
 export interface RenderedStoryResult {
   dataUrl: string;
-  blob: Blob;
   boomerangFrames?: string[];
 }
 
@@ -475,20 +473,28 @@ export async function renderStoryCard(
   }
 
   const mainCanvas = renderCardToCanvas(frames, config, 1080, 1920);
-  const blob = await canvasToBlob(mainCanvas, 0.84);
-  const dataUrl = mainCanvas.toDataURL("image/jpeg", 0.84);
+  let dataUrl: string;
+  try {
+    dataUrl = mainCanvas.toDataURL("image/jpeg", 0.84);
+  } finally {
+    releaseCanvas(mainCanvas);
+  }
 
   if (config.layout === "boomerang" && frames.length > 1) {
     // Render 720x1280 frames (~75 KB each) so the full burst uploads quickly over 4G
     const boomerangFrames: string[] = [];
     for (let i = 0; i < frames.length; i++) {
       const frameCanvas = renderCardToCanvas(frames, config, 720, 1280, i);
-      boomerangFrames.push(frameCanvas.toDataURL("image/jpeg", 0.78));
+      try {
+        boomerangFrames.push(frameCanvas.toDataURL("image/jpeg", 0.78));
+      } finally {
+        releaseCanvas(frameCanvas);
+      }
     }
-    return { dataUrl, blob, boomerangFrames };
+    return { dataUrl, boomerangFrames };
   }
 
-  return { dataUrl, blob };
+  return { dataUrl };
 }
 
 /**
@@ -521,6 +527,7 @@ export async function renderBoomerangVideoBlob(
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx || typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+    releaseCanvas(canvas);
     return null;
   }
 
@@ -531,36 +538,53 @@ export async function renderBoomerangVideoBlob(
     { mime: "video/webm", ext: "webm" },
   ];
   const chosen = mimeCandidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
-  if (!chosen) return null;
+  if (!chosen) {
+    releaseCanvas(canvas);
+    return null;
+  }
 
   const stream = canvas.captureStream(12);
-  const recorder = new MediaRecorder(stream, {
-    mimeType: chosen.mime,
-    videoBitsPerSecond: 2_000_000,
-  });
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) chunks.push(e.data);
-  };
+  let recorder: MediaRecorder | null = null;
+  try {
+    recorder = new MediaRecorder(stream, {
+      mimeType: chosen.mime,
+      videoBitsPerSecond: 2_000_000,
+    });
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
 
-  // Ping-pong sequence repeated twice (~2.4 seconds total)
-  const forward = loaded.map((_, idx) => idx);
-  const backward = forward.slice(1, -1).reverse();
-  const cycle = [...forward, ...backward];
-  const sequence = [...cycle, ...cycle];
+    // Ping-pong sequence repeated twice (~2.4 seconds total)
+    const forward = loaded.map((_, idx) => idx);
+    const backward = forward.slice(1, -1).reverse();
+    const cycle = [...forward, ...backward];
+    const sequence = [...cycle, ...cycle];
 
-  const stopped = new Promise<Blob>((resolve) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: chosen.mime }));
-  });
+    const stopped = new Promise<Blob>((resolve) => {
+      recorder!.onstop = () => resolve(new Blob(chunks, { type: chosen.mime }));
+    });
 
-  recorder.start();
-  for (const idx of sequence) {
-    ctx.drawImage(loaded[idx], 0, 0, width, height);
-    await new Promise((r) => setTimeout(r, 150));
+    recorder.start();
+    for (const idx of sequence) {
+      ctx.drawImage(loaded[idx], 0, 0, width, height);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    recorder.stop();
+    const blob = await stopped;
+    if (blob.size === 0) return null;
+    return { blob, ext: chosen.ext };
+  } catch {
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        // Ignore recorder stop error during cleanup
+      }
+    }
+    return null;
+  } finally {
+    stream.getTracks().forEach((t) => t.stop());
+    releaseCanvas(canvas);
   }
-  recorder.stop();
-  stream.getTracks().forEach((t) => t.stop());
-
-  const blob = await stopped;
-  return { blob, ext: chosen.ext };
 }

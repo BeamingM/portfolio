@@ -6,24 +6,16 @@ import { triggerHaptic } from "@/utils/haptics";
 import { useLanguage } from "@/context/LanguageContext";
 import { Menu } from "lucide-react";
 
-export type GalleryViewMode = "monograph";
-
 export interface TopNavProps {
   onOpenAbout: () => void;
   onSelectSection?: (sectionId: string) => void;
   activeSection?: string;
-  counts?: Record<string, number>;
   isDrawerOpen?: boolean;
 }
 
 interface SlidingOption<T extends string> {
   id: T;
   label: string;
-  hideLabelBelowXl?: boolean;
-  ariaLabel?: string;
-  title?: string;
-  icon?: React.ReactNode;
-  dataAttrName?: "data-section-tab" | "data-view-mode";
 }
 
 function SlidingSegmentedControl<T extends string>({
@@ -113,7 +105,7 @@ function SlidingSegmentedControl<T extends string>({
   return (
     <div
       ref={barRef}
-      role="tablist"
+      role="group"
       aria-label={ariaLabel}
       className={`t-tabs border border-black/[0.06] ${className}`}
     >
@@ -124,12 +116,6 @@ function SlidingSegmentedControl<T extends string>({
       />
       {options.map((opt) => {
         const isActive = value === opt.id;
-        const dataAttrs =
-          opt.dataAttrName === "data-section-tab"
-            ? { "data-section-tab": opt.id }
-            : opt.dataAttrName === "data-view-mode"
-              ? { "data-view-mode": opt.id }
-              : {};
         return (
           <button
             key={opt.id}
@@ -137,31 +123,22 @@ function SlidingSegmentedControl<T extends string>({
               tabRefs.current[opt.id] = el;
             }}
             type="button"
-            role="tab"
-            aria-selected={isActive}
-            aria-label={opt.ariaLabel}
-            title={opt.title}
+            aria-pressed={isActive}
             data-active={isActive ? "true" : "false"}
-            {...dataAttrs}
+            data-section-tab={opt.id}
             onClick={() => {
               triggerHaptic("light");
               onChange(opt.id);
             }}
             className={`t-tab inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-xs font-medium leading-none active:scale-[0.97] ${tabClassName}`}
           >
-            {opt.icon}
-            {opt.hideLabelBelowXl ? (
-              <span className="hidden xl:inline">{opt.label}</span>
-            ) : opt.label ? (
-              <span>{opt.label}</span>
-            ) : null}
+            <span>{opt.label}</span>
           </button>
         );
       })}
     </div>
   );
 }
-
 
 export default function TopNav({
   onOpenAbout,
@@ -182,61 +159,44 @@ export default function TopNav({
   }, []);
 
   const categoryOptions: SlidingOption<string>[] = [
-    {
-      id: "all",
-      label: lang === "th" ? "ทั้งหมด" : "All",
-      dataAttrName: "data-section-tab",
-    },
-    {
-      id: "personal",
-      label: lang === "th" ? "ภาพส่วนตัว" : "Personal",
-      dataAttrName: "data-section-tab",
-    },
-    {
-      id: "tu-photo",
-      label: lang === "th" ? "กิจกรรม มธ." : "TU Photo",
-      dataAttrName: "data-section-tab",
-    },
-    {
-      id: "psctu",
-      label: "PSC.TU",
-      dataAttrName: "data-section-tab",
-    },
+    { id: "all", label: lang === "th" ? "ทั้งหมด" : "All" },
+    { id: "personal", label: lang === "th" ? "ภาพส่วนตัว" : "Personal" },
+    { id: "tu-photo", label: lang === "th" ? "กิจกรรม มธ." : "TU Photo" },
+    { id: "psctu", label: "PSC.TU" },
   ];
-
-
 
   const isVisible = isScrolled || Boolean(isDrawerOpen);
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 w-full bg-[#F8F8F6]/94 border-b border-black/[0.08] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+      inert={!isVisible}
+      className={`fixed top-0 inset-x-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-[#F8F8F6]/94 border-b border-black/[0.08] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
         isVisible
           ? "opacity-100 translate-y-0 pointer-events-auto"
-          : "opacity-0 -translate-y-2 pointer-events-none focus-within:opacity-100 focus-within:translate-y-0 focus-within:pointer-events-auto"
+          : "opacity-0 -translate-y-2 pointer-events-none"
       }`}
     >
       {/* Primary Single-Row Bar (48px mobile / 52px desktop) */}
       <div className="relative max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-10 h-12 md:h-[52px] flex items-center justify-between gap-3">
-        {/* Left: Architectural BrandMark (scroll-to-top button only when scrolled) */}
+        {/* Left: Persistent scroll-to-top button to preserve keyboard focus across scroll threshold */}
         <div className="shrink-0 min-w-0">
-          {isScrolled ? (
-            <button
-              type="button"
-              aria-label={lang === "th" ? "เลื่อนขึ้นด้านบน" : "Scroll to top"}
-              className="cursor-pointer text-left bg-transparent border-0 p-0 py-1"
-              onClick={() => {
-                triggerHaptic("light");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            >
-              <BrandMark showSubtitle={false} collapseSecondary={true} />
-            </button>
-          ) : (
-            <div className="py-1">
-              <BrandMark showSubtitle={false} collapseSecondary={true} />
-            </div>
-          )}
+          <button
+            type="button"
+            aria-label={lang === "th" ? "เลื่อนขึ้นด้านบน" : "Scroll to top"}
+            className="cursor-pointer text-left bg-transparent border-0 p-0 py-1"
+            onClick={() => {
+              triggerHaptic("light");
+              const reduced = window.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+              ).matches;
+              window.scrollTo({
+                top: 0,
+                behavior: reduced ? "instant" : "smooth",
+              });
+            }}
+          >
+            <BrandMark collapseSecondary={true} />
+          </button>
         </div>
 
         {/* Center (Desktop >= md): Sliding Segmented Category Filter */}
@@ -273,7 +233,7 @@ export default function TopNav({
         </div>
       </div>
 
-      {/* Mobile Razor-Thin Sticky Horizontal Category Strip (36px, <10% total mobile chrome) */}
+      {/* Mobile Razor-Thin Sticky Horizontal Category Strip (36px) */}
       {onSelectSection && (
         <nav
           aria-label={
@@ -281,7 +241,7 @@ export default function TopNav({
           }
           className="md:hidden h-9 border-t border-black/[0.06] bg-[#F8F8F6]/96 px-3.5 flex items-center overflow-x-auto no-scrollbar"
         >
-          <div className="flex items-center gap-4 min-w-max mx-auto">
+          <div className="flex items-center gap-2 min-w-max mx-auto">
             {categoryOptions.map((cat) => {
               const isActive = activeSection === cat.id;
               return (
@@ -295,7 +255,7 @@ export default function TopNav({
                   aria-pressed={isActive}
                   data-mobile-section-tab={cat.id}
                   data-active={isActive ? "true" : "false"}
-                  className={`relative h-9 px-1 inline-flex items-center text-xs font-sans whitespace-nowrap cursor-pointer transition-colors duration-[150ms] ${
+                  className={`relative h-9 min-w-[44px] px-2 inline-flex items-center justify-center text-xs font-sans whitespace-nowrap cursor-pointer transition-colors duration-[150ms] ${
                     isActive
                       ? "text-[#111110] font-semibold"
                       : "text-[#595854] font-normal hover:text-[#111110]"
@@ -305,7 +265,7 @@ export default function TopNav({
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#111110]"
+                      className="absolute inset-x-1 bottom-0 h-[1.5px] bg-[#111110]"
                     />
                   )}
                 </button>

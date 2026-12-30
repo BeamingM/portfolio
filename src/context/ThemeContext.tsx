@@ -1,22 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, ReactNode } from "react";
-
-export type Theme = "light";
-
-interface ThemeContextType {
-  theme: Theme;
-  resolvedTheme: "light";
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
-}
-
-const ThemeContext = createContext<ThemeContextType>({
-  theme: "light",
-  resolvedTheme: "light",
-  setTheme: () => {},
-  toggleTheme: () => {},
-});
+import { useEffect, ReactNode } from "react";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -30,21 +14,5 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  return (
-    <ThemeContext.Provider
-      value={{
-        theme: "light",
-        resolvedTheme: "light",
-        setTheme: () => {},
-        toggleTheme: () => {},
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
-  );
+  return children;
 }
-
-export function useTheme() {
-  return useContext(ThemeContext);
-}
-

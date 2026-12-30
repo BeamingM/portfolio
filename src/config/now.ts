@@ -39,9 +39,9 @@ export const nowConfig = {
   ] as NowItem[],
   watchingFallback: [
     {
-      label: "Letterboxd sync ready",
-      detail: "Add your Letterboxd username in src/config/now.ts to auto-sync recent films.",
-      rating: "★★★★½",
+      label: "Recent film log on Letterboxd",
+      detail: "View watched films and ratings directly on Letterboxd.",
+      href: "https://letterboxd.com/beamingmotion/",
     },
   ] as NowItem[],
   rotationTracks: [

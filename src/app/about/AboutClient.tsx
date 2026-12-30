@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import BrandMark from "@/components/BrandMark";
@@ -26,8 +26,15 @@ export default function AboutClient() {
   const [isEmailRevealed, setIsEmailRevealed] = useState(false);
   const [revealedEmail, setRevealedEmail] = useState("");
   const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Direct inquiries channel: hello@chakarin.pics (runtime obfuscated to prevent bot harvesting)
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
+
+  // Direct inquiries channel (runtime obfuscated to prevent bot harvesting)
   const handleRevealAndCopyEmail = () => {
     const email = getContactEmail();
     setRevealedEmail(email);
@@ -36,7 +43,8 @@ export default function AboutClient() {
     triggerHaptic("success");
     setCopied(true);
     trackContactReveal("about_page", "email");
-    setTimeout(() => setCopied(false), 2400);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 2400);
   };
 
   return (
@@ -68,7 +76,7 @@ export default function AboutClient() {
             onClick={() => triggerHaptic("light")}
             className="cursor-pointer min-w-0"
           >
-            <BrandMark showSubtitle={false} collapseSecondary={true} />
+            <BrandMark collapseSecondary={true} />
           </Link>
 
           {/* Right Controls: Unified Icon-Only Menu Trigger */}

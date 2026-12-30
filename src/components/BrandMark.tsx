@@ -1,43 +1,20 @@
 "use client";
 
-import { useLanguage } from "@/context/LanguageContext";
-
 interface BrandMarkProps {
-  showSubtitle?: boolean;
   className?: string;
-  isCenter?: boolean;
-  centerFactor?: number;
   collapseSecondary?: boolean;
   alwaysCollapseSecondary?: boolean;
 }
 
 export default function BrandMark({
-  showSubtitle = false,
   className = "",
-  isCenter = false,
-  centerFactor,
   collapseSecondary = false,
   alwaysCollapseSecondary = false,
 }: BrandMarkProps) {
-  const { t } = useLanguage();
-
-  const factor =
-    centerFactor !== undefined
-      ? Math.min(Math.max(centerFactor, 0), 1)
-      : isCenter
-        ? 1
-        : 0;
-
-  const subtitleOpacity = Math.max(0, (factor - 0.4) / 0.6);
-
   return (
-    <div
-      className={`flex flex-col ${
-        factor > 0.6 ? "items-center text-center" : "items-start text-left"
-      } w-fit ${className}`}
-    >
+    <span className={`inline-flex flex-col items-start text-left w-fit ${className}`}>
       {/* Architectural Wordmark: CHAKARIN L. paired with italic Instrument Serif BeamingMotion */}
-      <div className="inline-flex items-baseline gap-2 whitespace-nowrap">
+      <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
         <span
           translate="no"
           className="font-sans text-[15px] sm:text-[16px] md:text-[17px] font-bold tracking-[-0.025em] text-[#111110] leading-none shrink-0"
@@ -46,7 +23,7 @@ export default function BrandMark({
         </span>
 
         {!alwaysCollapseSecondary && (
-          <div
+          <span
             className={`inline-flex items-baseline gap-2 overflow-hidden transition-[max-width,opacity] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
               collapseSecondary
                 ? "max-w-0 opacity-0 lg:max-w-[220px] lg:opacity-100"
@@ -65,25 +42,9 @@ export default function BrandMark({
             >
               BeamingMotion
             </span>
-          </div>
+          </span>
         )}
-      </div>
-
-      {showSubtitle && (
-        <div
-          style={{
-            opacity: subtitleOpacity,
-            maxHeight: subtitleOpacity > 0 ? "22px" : "0px",
-            maxWidth: subtitleOpacity > 0 ? "380px" : "0px",
-            marginTop: subtitleOpacity > 0 ? "4px" : "0px",
-            overflow: "hidden",
-            pointerEvents: subtitleOpacity > 0 ? "auto" : "none",
-          }}
-          className="flex items-center justify-center font-sans text-xs tracking-[0.06em] text-[#595854] transition-[max-height,max-width,margin-top,opacity] duration-[200ms] whitespace-nowrap"
-        >
-          <span>{t("tagline")}</span>
-        </div>
-      )}
-    </div>
+      </span>
+    </span>
   );
 }

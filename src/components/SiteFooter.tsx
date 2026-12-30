@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getContactEmail } from "@/config/gallery";
 import { useLanguage } from "@/context/LanguageContext";
@@ -12,7 +12,6 @@ import { TwitterXIcon, Instagram } from "@/components/SocialIcons";
 interface SiteFooterProps {
   activeSection?: string;
   onSelectSection?: (sectionId: string) => void;
-  counts?: Record<string, number>;
 }
 
 export default function SiteFooter({
@@ -23,6 +22,13 @@ export default function SiteFooter({
   const [isEmailRevealed, setIsEmailRevealed] = useState(false);
   const [revealedEmail, setRevealedEmail] = useState("");
   const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   const handleRevealAndCopyEmail = () => {
     const email = getContactEmail();
@@ -32,7 +38,8 @@ export default function SiteFooter({
     triggerHaptic("success");
     setCopied(true);
     trackContactReveal("site_footer", "email");
-    setTimeout(() => setCopied(false), 2400);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 2400);
   };
 
   const handleSectionClick = (sectionId: string, e?: React.MouseEvent) => {
@@ -40,13 +47,16 @@ export default function SiteFooter({
     if (onSelectSection) {
       e?.preventDefault();
       onSelectSection(sectionId);
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
       const target =
         document.getElementById("photos-archive") ||
         document.getElementById("hero-filter-anchor");
       if (target) {
-        target.scrollIntoView({ behavior: "smooth" });
+        target.scrollIntoView({ behavior: reduced ? "instant" : "smooth" });
       } else {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
       }
     }
   };
@@ -173,7 +183,11 @@ export default function SiteFooter({
                 <Link
                   href="/now"
                   onClick={() => triggerHaptic("light")}
-                  className="text-[#595854] hover:text-[#111110] transition-colors duration-[150ms]"
+                  className={`transition-colors duration-[150ms] ${
+                    activeSection === "now"
+                      ? "text-[#111110] font-semibold underline underline-offset-4 decoration-1"
+                      : "text-[#595854] hover:text-[#111110]"
+                  }`}
                 >
                   Now
                 </Link>
@@ -283,7 +297,7 @@ export default function SiteFooter({
           </p>
           <p className="font-sans text-xs text-[#595854]">
             <span className="font-medium text-[#111110]">chakarin.pics</span>
-            <span className="mx-2 text-black/20">·</span>
+            <span className="mx-2 text-[#595854]" aria-hidden="true">·</span>
             <span>Bangkok, Thailand</span>
           </p>
         </div>
