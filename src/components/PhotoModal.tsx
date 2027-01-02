@@ -9,6 +9,7 @@ import {
   CSSProperties,
 } from "react";
 import Image from "next/image";
+import { galleryPlaceholder } from "@/utils/galleryPlaceholder";
 import { PhotoItem, galleryItems } from "@/config/gallery";
 import {
   X,
@@ -1344,7 +1345,9 @@ function PhotoModalDialog({
               className="relative inline-flex items-center justify-center max-w-full max-h-full rounded-none plate-edge-dark"
             >
               <Image
+                key={photo.src}
                 src={photo.src}
+                placeholder={galleryPlaceholder(photo.src)}
                 alt={photo.alt}
                 width={photoW}
                 height={photoH}

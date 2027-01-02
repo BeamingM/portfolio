@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "ingest": "node scripts/ingest-photo.mjs"
+    "ingest": "node scripts/ingest-photo.mjs",
+    "predev": "node scripts/gallery-placeholders.mjs",
+    "prebuild": "node scripts/gallery-placeholders.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -23,8 +25,10 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "blurhash": "^2.0.5",
     "eslint": "^9",
     "eslint-config-next": "^16.5.2",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import Image from "next/image";
+import { galleryPlaceholder } from "@/utils/galleryPlaceholder";
 import { PhotoItem } from "@/config/gallery";
 import { triggerHaptic } from "@/utils/haptics";
 import { useLanguage } from "@/context/LanguageContext";
@@ -111,6 +112,7 @@ export default function InteractivePrintCard({
         >
           <Image
             src={photo.src}
+            placeholder={galleryPlaceholder(photo.src)}
             alt={photo.alt}
             width={width}
             height={height}
